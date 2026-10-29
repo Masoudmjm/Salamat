@@ -157,16 +157,27 @@ fun CheckupTrackerView(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = if (isPersian) "موردی در این فیلتر یافت نشد." else "No checkups in this filter.",
+                            text = if (state.checkups.isEmpty()) {
+                                if (isPersian) "هنوز چک‌آپی برای این عضو ثبت نشده است." else "No checkups registered for this member."
+                            } else {
+                                if (isPersian) "موردی در این فیلتر یافت نشد." else "No checkups in this filter."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (isPersian)
-                                "می‌توانید فیلتر دیگری را انتخاب کنید یا چک‌آپ جدیدی ثبت نمایید."
-                            else
-                                "Choose another filter or add a custom checkup.",
+                            text = if (state.checkups.isEmpty()) {
+                                if (isPersian)
+                                    "با دکمه «افزودن» می‌توانید چک‌آپ یا غربالگری جدیدی ثبت نمایید."
+                                else
+                                    "Tap 'Add' to record a screening or periodic checkup."
+                            } else {
+                                if (isPersian)
+                                    "می‌توانید فیلتر دیگری را انتخاب کنید یا چک‌آپ جدیدی ثبت نمایید."
+                                else
+                                    "Choose another filter or add a custom checkup."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -241,13 +252,24 @@ fun CheckupSummaryCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Adherence message
+            val hasCheckups = state.checkups.isNotEmpty()
+            val hasCompletedAny = state.completedCount > 0
+
             val statusColor = when {
+                !hasCheckups -> MaterialTheme.colorScheme.primary
                 state.overdueCount > 0 -> Color(CheckupStatus.OVERDUE.colorHex)
                 state.dueCount > 0 -> Color(CheckupStatus.DUE.colorHex)
-                else -> Color(CheckupStatus.COMPLETED.colorHex)
+                hasCompletedAny -> Color(CheckupStatus.COMPLETED.colorHex)
+                else -> MaterialTheme.colorScheme.primary
             }
 
             val statusText = when {
+                !hasCheckups -> {
+                    if (isPersian)
+                        "هنوز چک‌آپی برای این عضو ثبت نشده است. چک‌آپ‌ها و غربالگری‌های توصیه‌شده در زیر قرار دارند."
+                    else
+                        "No checkups registered yet. Age and gender recommendations appear below."
+                }
                 state.overdueCount > 0 -> {
                     if (isPersian)
                         "شما ${state.overdueCount} چک‌آپ دارای تأخیر دارید؛ لطفاً جهت حفظ سلامت مراجعه فرمایید."
@@ -260,11 +282,17 @@ fun CheckupSummaryCard(
                     else
                         "${state.dueCount} checkups are due for review soon."
                 }
-                else -> {
+                hasCompletedAny -> {
                     if (isPersian)
                         "تمامی مراقبت‌ها و آزمایش‌های دوره‌ای شما تا این تاریخ به‌موقع و بر اساس راهنمای بالینی پیگیری شده است."
                     else
                         "All preventive screenings and checkups are up to date."
+                }
+                else -> {
+                    if (isPersian)
+                        "چک‌آپ‌های دوره‌ای متناسب با سن و جنسیت زمان‌بندی شده‌اند و در نوبت پیگیری قرار دارند."
+                    else
+                        "Age-appropriate preventive health checkups are scheduled."
                 }
             }
 

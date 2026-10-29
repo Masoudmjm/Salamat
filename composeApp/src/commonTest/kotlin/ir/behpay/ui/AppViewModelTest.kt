@@ -7,6 +7,7 @@ import ir.behpay.core.model.ProfileType
 import ir.behpay.core.notification.FakeNotificationScheduler
 import ir.behpay.core.notification.NotificationPreferences
 import ir.behpay.core.notification.ReminderSyncEngine
+import ir.behpay.core.ui.theme.ThemeMode
 import ir.behpay.test.FakeCheckupRepository
 import ir.behpay.test.FakeProfileRepository
 import ir.behpay.test.FakeVaccineRepository
@@ -286,6 +287,33 @@ class AppViewModelTest {
             val msg2 = updatedState.testNotificationMessage
             assertNotNull(msg2)
             assertTrue(msg2.contains("موفقیت") || msg2.contains("successfully"))
+        }
+    }
+
+    @Test
+    fun testSetThemeMode() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state.isLoading) {
+                state = awaitItem()
+            }
+            assertEquals(ThemeMode.SYSTEM, state.themeMode)
+
+            viewModel.setThemeMode(ThemeMode.DARK)
+            var darkState = awaitItem()
+            while (darkState.themeMode != ThemeMode.DARK) {
+                darkState = awaitItem()
+            }
+            assertEquals(ThemeMode.DARK, darkState.themeMode)
+
+            viewModel.setThemeMode(ThemeMode.LIGHT)
+            var lightState = awaitItem()
+            while (lightState.themeMode != ThemeMode.LIGHT) {
+                lightState = awaitItem()
+            }
+            assertEquals(ThemeMode.LIGHT, lightState.themeMode)
         }
     }
 }

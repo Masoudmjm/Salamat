@@ -23,6 +23,69 @@ data class CheckupDefinition(
 object CheckupCatalog {
 
     val ALL_CHECKUPS: List<CheckupDefinition> = listOf(
+        // Pediatric & Adolescent Screenings (Ages 0 - 17)
+        CheckupDefinition(
+            key = "pediatric_wellness",
+            nameFa = "معاینه دوره‌ای سلامت، رشد و بلوغ",
+            nameEn = "Pediatric & Puberty Wellness Exam",
+            descriptionFa = "ارزیابی جامع رشد جسمانی، تکامل، تغذیه و سلامت نوجوانان و کودکان توسط پزشک.",
+            descriptionEn = "Comprehensive physical growth, developmental milestone and adolescent wellness check.",
+            defaultIntervalMonths = 12,
+            minAgeYears = 0,
+            maxAgeYears = 17
+        ),
+        CheckupDefinition(
+            key = "pediatric_dental",
+            nameFa = "معاینه دندان‌پزشکی و وارنیش فلوراید",
+            nameEn = "Pediatric Dental & Fluoride Varnish",
+            descriptionFa = "بررسی رویش دندان‌ها، سلامت لثه و پیشگیری از پوسیدگی با فلورایدتراپی دوره‌ای.",
+            descriptionEn = "Pediatric oral health, cavity prevention and topical fluoride varnish.",
+            defaultIntervalMonths = 6,
+            minAgeYears = 1,
+            maxAgeYears = 17
+        ),
+        CheckupDefinition(
+            key = "pediatric_vision",
+            nameFa = "سنجش بینایی و غربالگری تنبلی چشم",
+            nameEn = "Vision & Amblyopia Screening",
+            descriptionFa = "غربالگری عیوب انکساری، تنبلی چشم (آمبلیوپی) و سلامت بینایی در سنین رشد و مدرسه.",
+            descriptionEn = "Screening for refractive errors, amblyopia and visual acuity in school-age children.",
+            defaultIntervalMonths = 12,
+            minAgeYears = 3,
+            maxAgeYears = 17
+        ),
+        CheckupDefinition(
+            key = "scoliosis_posture",
+            nameFa = "ارزیابی ساختار قامت و ستون فقرات",
+            nameEn = "Spine & Posture Screening (Scoliosis)",
+            descriptionFa = "غربالگری انحراف ستون فقرات (اسکولیوز)، کف پای صاف و ناهنجاری‌های قامتی در سنین رشد.",
+            descriptionEn = "Screening for scoliosis, spinal alignment, posture and flat feet during growth spurts.",
+            defaultIntervalMonths = 12,
+            minAgeYears = 8,
+            maxAgeYears = 17
+        ),
+        CheckupDefinition(
+            key = "pediatric_blood_pressure",
+            nameFa = "سنجش فشار خون کودکان و نوجوانان",
+            nameEn = "Pediatric Blood Pressure Check",
+            descriptionFa = "پایش دوره‌ای سالانه فشار خون متناسب با صدک‌های قد و سن برای پیشگیری از پرفشاری خون.",
+            descriptionEn = "Annual blood pressure screening per AAP percentiles for age, sex, and height.",
+            defaultIntervalMonths = 12,
+            minAgeYears = 3,
+            maxAgeYears = 17
+        ),
+        CheckupDefinition(
+            key = "anemia_screening",
+            nameFa = "غربالگری کم‌خونی و فقر آهن",
+            nameEn = "Anemia & Iron Screening",
+            descriptionFa = "آزمایش CBC و ذخیره آهن جهت پیشگیری و درمان کم‌خونی در دوران رشد و بلوغ.",
+            descriptionEn = "CBC and ferritin evaluation to screen for iron-deficiency anemia in growing children.",
+            defaultIntervalMonths = 24,
+            minAgeYears = 1,
+            maxAgeYears = 17
+        ),
+
+        // Adult Screenings (Ages 18+)
         CheckupDefinition(
             key = "blood_pressure",
             nameFa = "سنجش فشار خون",

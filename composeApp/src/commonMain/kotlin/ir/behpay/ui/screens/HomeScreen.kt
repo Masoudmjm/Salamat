@@ -56,7 +56,8 @@ fun HomeScreen(
     onNavigateToFamily: () -> Unit,
     onNavigateToQuickTools: () -> Unit,
     onNavigateToAddProfile: () -> Unit,
-    onNavigateToMemberDetail: ((String) -> Unit)? = null,
+    onNavigateToMemberDetail: ((String, Int) -> Unit)? = null,
+    onSelectProfile: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val activeProfile = state.activeProfile
@@ -67,15 +68,83 @@ fun HomeScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 0. Family Members Quick Switcher Row
+        if (state.profiles.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                androidx.compose.foundation.lazy.LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(state.profiles, key = { it.id }) { profile ->
+                        val isSelected = profile.id == activeProfile?.id
+                        val memberColor = Color(profile.avatarColor)
+                        Surface(
+                            onClick = { onSelectProfile?.invoke(profile.id) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) memberColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                            border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, memberColor) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            shadowElevation = if (isSelected) 2.dp else 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ProfileAvatar(
+                                    name = profile.name,
+                                    avatarColor = profile.avatarColor,
+                                    avatarPhoto = profile.avatarPhoto,
+                                    size = 30.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = profile.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) memberColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        Surface(
+                            onClick = onNavigateToAddProfile,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (state.isPersian) "عضو جدید" else "Add",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Active Profile Hero Card
         item {
-            Spacer(modifier = Modifier.height(8.dp))
             if (activeProfile != null) {
                 ActiveProfileHeroCard(
                     profile = activeProfile,
                     isPersian = state.isPersian,
                     onClick = {
-                        onNavigateToMemberDetail?.invoke(activeProfile.id) ?: onNavigateToFamily()
+                        onNavigateToMemberDetail?.invoke(activeProfile.id, 0) ?: onNavigateToFamily()
                     }
                 )
             } else {
@@ -132,7 +201,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (activeProfile != null) {
-                            onNavigateToMemberDetail?.invoke(activeProfile.id) ?: onNavigateToQuickTools()
+                            onNavigateToMemberDetail?.invoke(activeProfile.id, 0) ?: onNavigateToQuickTools()
                         } else {
                             onNavigateToQuickTools()
                         }
@@ -147,7 +216,8 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (activeProfile != null) {
-                            onNavigateToMemberDetail?.invoke(activeProfile.id) ?: onNavigateToQuickTools()
+                            // Specifically navigate to Tab 1 (Growth Tracker / Weight & BMI)
+                            onNavigateToMemberDetail?.invoke(activeProfile.id, 1) ?: onNavigateToQuickTools()
                         } else {
                             onNavigateToQuickTools()
                         }
@@ -208,10 +278,11 @@ fun HomeScreen(
             }
 
             items(state.alerts, key = { it.id }) { alert ->
+                val targetTab = if (alert.type == AlertType.GROWTH) 1 else 0
                 FamilyAlertCard(
                     alert = alert,
                     isPersian = state.isPersian,
-                    onClick = { onNavigateToMemberDetail?.invoke(alert.profileId) }
+                    onClick = { onNavigateToMemberDetail?.invoke(alert.profileId, targetTab) }
                 )
             }
         }
@@ -407,13 +478,14 @@ private fun ActiveProfileHeroCard(
     isPersian: Boolean,
     onClick: () -> Unit
 ) {
+    val memberColor = Color(profile.avatarColor)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary
+            containerColor = memberColor
         )
     ) {
         Row(
@@ -625,7 +697,7 @@ private fun HomeScreenActiveChildPreview() {
             onNavigateToFamily = {},
             onNavigateToQuickTools = {},
             onNavigateToAddProfile = {},
-            onNavigateToMemberDetail = {}
+            onNavigateToMemberDetail = { _, _ -> }
         )
     }
 }
@@ -647,7 +719,7 @@ private fun HomeScreenEmptyProfilePreview() {
             onNavigateToFamily = {},
             onNavigateToQuickTools = {},
             onNavigateToAddProfile = {},
-            onNavigateToMemberDetail = {}
+            onNavigateToMemberDetail = { _, _ -> }
         )
     }
 }

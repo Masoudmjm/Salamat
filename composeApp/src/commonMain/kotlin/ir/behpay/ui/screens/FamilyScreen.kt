@@ -211,14 +211,16 @@ private fun ProfileListItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val memberColor = Color(profile.avatarColor)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            containerColor = if (isActive) memberColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface
         ),
+        border = if (isActive) androidx.compose.foundation.BorderStroke(2.dp, memberColor) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 2.dp else 1.dp)
     ) {
         Row(
@@ -259,7 +261,7 @@ private fun ProfileListItemCard(
                 if (isActive) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = memberColor,
                         modifier = Modifier.size(26.dp)
                     ) {
                         Icon(

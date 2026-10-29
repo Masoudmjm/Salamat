@@ -10,7 +10,7 @@ sealed interface Route {
     data object Family : Route
 
     @Serializable
-    data class MemberDetail(val profileId: String) : Route
+    data class MemberDetail(val profileId: String, val initialTabIndex: Int = 0) : Route
 
     @Serializable
     data object QuickTools : Route

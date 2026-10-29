@@ -256,8 +256,11 @@ fun AppScaffold(
                     onNavigateToAddProfile = {
                         navController.navigate(Route.AddProfile)
                     },
-                    onNavigateToMemberDetail = { profileId ->
-                        navController.navigate(Route.MemberDetail(profileId))
+                    onNavigateToMemberDetail = { profileId, tabIndex ->
+                        navController.navigate(Route.MemberDetail(profileId, tabIndex))
+                    },
+                    onSelectProfile = { profileId ->
+                        viewModel.selectProfile(profileId)
                     },
                     modifier = Modifier
                         .fillMaxSize()
@@ -306,6 +309,7 @@ fun AppScaffold(
                     state = state,
                     onToggleLanguage = { viewModel.toggleLanguage() },
                     onSetLanguage = { viewModel.setLanguage(it) },
+                    onSetThemeMode = { viewModel.setThemeMode(it) },
                     onUpdateNotificationPreferences = { viewModel.updateNotificationPreferences(it) },
                     onCheckNotificationPermission = { viewModel.checkNotificationPermission() },
                     onRequestNotificationPermission = { viewModel.requestNotificationPermission() },
@@ -372,6 +376,7 @@ fun AppScaffold(
                 val route = backStackEntry.toRoute<Route.MemberDetail>()
                 MemberDetailScreen(
                     profileId = route.profileId,
+                    initialTabIndex = route.initialTabIndex,
                     isPersian = state.isPersian,
                     onBack = { navController.popBackStack() },
                     onNavigateToEditProfile = { profileId ->

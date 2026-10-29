@@ -1,5 +1,6 @@
 package ir.behpay.ui.screens.member
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -79,6 +82,7 @@ fun MemberDetailScreen(
     isPersian: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialTabIndex: Int = 0,
     onNavigateToEditProfile: ((String) -> Unit)? = null,
     onDeleteProfile: ((String) -> Unit)? = null,
     vaccineViewModel: VaccineViewModel = koinViewModel(parameters = { parametersOf(profileId) }),
@@ -94,6 +98,7 @@ fun MemberDetailScreen(
         growthState = growthState,
         checkupState = checkupState,
         isPersian = isPersian,
+        initialTabIndex = initialTabIndex,
         onBack = onBack,
         onVaccineFilterChange = { vaccineViewModel.setFilter(it) },
         onVaccineClick = { vaccineViewModel.openDialog(it) },
@@ -149,11 +154,12 @@ fun MemberDetailContent(
     onDismissAddCheckupDialog: () -> Unit,
     onConfirmAddCheckup: (String, Int, LocalDate, String?) -> Unit,
     onDeleteCheckup: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    initialTabIndex: Int = 0,
     onNavigateToEditProfile: ((String) -> Unit)? = null,
-    onDeleteProfile: ((String) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onDeleteProfile: ((String) -> Unit)? = null
 ) {
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    var selectedTabIndex by remember(initialTabIndex) { mutableStateOf(initialTabIndex) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     val profile = vaccineState.profile ?: growthState.profile ?: checkupState.profile
@@ -274,108 +280,127 @@ fun MemberDetailContent(
                 .padding(innerPadding)
         ) {
             // Profile Hero Summary
-            Row(
+            val avatarColorParsed = Color(profile.avatarColor)
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = avatarColorParsed.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, avatarColorParsed.copy(alpha = 0.35f))
             ) {
-                ProfileAvatar(
-                    name = profile.name,
-                    avatarColor = profile.avatarColor,
-                    avatarPhoto = profile.avatarPhoto,
-                    size = 54.dp
-                )
-
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column {
-                    Text(
-                        text = profile.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ProfileAvatar(
+                        name = profile.name,
+                        avatarColor = profile.avatarColor,
+                        avatarPhoto = profile.avatarPhoto,
+                        size = 54.dp
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val jalali = profile.birthDate.toJalali()
-                    val birthText = if (isPersian)
-                        "متولد: ${jalali.formatPersian()}"
-                    else
-                        "Born: ${profile.birthDate}"
-                    val typeText = if (isChild) {
-                        if (isPersian) "کودک" else "Child"
-                    } else {
-                        if (isPersian) "بزرگسال" else "Adult"
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column {
+                        Text(
+                            text = profile.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val jalali = profile.birthDate.toJalali()
+                        val birthText = if (isPersian)
+                            "متولد: ${jalali.formatPersian()}"
+                        else
+                            "Born: ${profile.birthDate}"
+                        val typeText = if (isChild) {
+                            if (isPersian) "کودک" else "Child"
+                        } else {
+                            if (isPersian) "بزرگسال" else "Adult"
+                        }
+                        Text(
+                            text = "$typeText • $birthText",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    Text(
-                        text = "$typeText • $birthText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
-            // Dynamic Tabs: Adapted by Profile Type (Child vs Adult)
-            val tab0Title = if (isChild) {
-                if (isPersian) "واکسیناسیون" else "Vaccines"
+            // Dynamic Tabs: Adapted by Profile Type (Child has 3 tabs, Adult has 2 tabs)
+            val tabTitles = if (isChild) {
+                listOf(
+                    if (isPersian) "واکسیناسیون" else "Vaccines",
+                    if (isPersian) "پایش رشد" else "Growth Tracker",
+                    if (isPersian) "چک‌آپ و غربالگری" else "Checkups & Screening"
+                )
             } else {
-                if (isPersian) "چک‌آپ و غربالگری" else "Checkups & Screening"
-            }
-            val tab1Title = if (isChild) {
-                if (isPersian) "پایش رشد" else "Growth Tracker"
-            } else {
-                if (isPersian) "شاخص بدنی و وزن" else "Weight & BMI"
+                listOf(
+                    if (isPersian) "چک‌آپ و غربالگری" else "Checkups & Screening",
+                    if (isPersian) "شاخص بدنی و وزن" else "Weight & BMI"
+                )
             }
 
+            val safeSelectedTab = selectedTabIndex.coerceIn(0, tabTitles.size - 1)
+
             TabRow(
-                selectedTabIndex = selectedTabIndex,
+                selectedTabIndex = safeSelectedTab,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { selectedTabIndex = 0 },
-                    text = {
-                        Text(
-                            text = tab0Title,
-                            fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { selectedTabIndex = 1 },
-                    text = {
-                        Text(
-                            text = tab1Title,
-                            fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                )
+                tabTitles.forEachIndexed { index, title ->
+                    Tab(
+                        selected = safeSelectedTab == index,
+                        onClick = { selectedTabIndex = index },
+                        text = {
+                            Text(
+                                text = title,
+                                fontWeight = if (safeSelectedTab == index) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            when (selectedTabIndex) {
-                0 -> {
-                    if (isChild) {
-                        VaccineTimelineView(
-                            state = vaccineState,
-                            isPersian = isPersian,
-                            onFilterChange = onVaccineFilterChange,
-                            onVaccineClick = onVaccineClick
-                        )
-                    } else {
-                        CheckupTrackerView(
-                            state = checkupState,
-                            isPersian = isPersian,
-                            onFilterChange = onCheckupFilterChange,
-                            onOpenRecordDialog = onOpenCheckupRecordDialog,
-                            onOpenAddDialog = onOpenAddCheckupDialog,
-                            onDeleteCheckup = onDeleteCheckup
-                        )
-                    }
+            if (isChild) {
+                when (safeSelectedTab) {
+                    0 -> VaccineTimelineView(
+                        state = vaccineState,
+                        isPersian = isPersian,
+                        onFilterChange = onVaccineFilterChange,
+                        onVaccineClick = onVaccineClick
+                    )
+                    1 -> GrowthTrackerView(
+                        state = growthState,
+                        isPersian = isPersian,
+                        onOpenAddDialog = onOpenAddGrowthDialog,
+                        onDeleteRecord = onDeleteGrowthRecord
+                    )
+                    2 -> CheckupTrackerView(
+                        state = checkupState,
+                        isPersian = isPersian,
+                        onFilterChange = onCheckupFilterChange,
+                        onOpenRecordDialog = onOpenCheckupRecordDialog,
+                        onOpenAddDialog = onOpenAddCheckupDialog,
+                        onDeleteCheckup = onDeleteCheckup
+                    )
                 }
-                1 -> {
-                    GrowthTrackerView(
+            } else {
+                when (safeSelectedTab) {
+                    0 -> CheckupTrackerView(
+                        state = checkupState,
+                        isPersian = isPersian,
+                        onFilterChange = onCheckupFilterChange,
+                        onOpenRecordDialog = onOpenCheckupRecordDialog,
+                        onOpenAddDialog = onOpenAddCheckupDialog,
+                        onDeleteCheckup = onDeleteCheckup
+                    )
+                    1 -> GrowthTrackerView(
                         state = growthState,
                         isPersian = isPersian,
                         onOpenAddDialog = onOpenAddGrowthDialog,

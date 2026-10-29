@@ -46,6 +46,11 @@ class MainActivity : ComponentActivity() {
         // Prompt user on startup on Android 13+ (Tiramisu / API 33+) if not yet granted
         requestNotificationPermissionPrompt(null)
 
+        // Ensure initial status bar icons are crisp and dark on light theme
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+        }
+
         setContent {
             App(initialRoute = targetRoute)
         }

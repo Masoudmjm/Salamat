@@ -17,6 +17,7 @@ import ir.behpay.data.repository.VaccineRepository
 import ir.behpay.ui.screens.home.AlertSeverity
 import ir.behpay.ui.screens.home.AlertType
 import ir.behpay.ui.screens.home.FamilyAlertItem
+import ir.behpay.core.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,7 @@ data class AppUiState(
     val overdueCount: Int = 0,
     val dueSoonCount: Int = 0,
     val isPersian: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val isLoading: Boolean = true,
     val notificationPreferences: NotificationPreferences = NotificationPreferences(),
     val hasNotificationPermission: Boolean = false,
@@ -50,6 +52,7 @@ class AppViewModel(
 
     private val _activeProfileId = MutableStateFlow<String?>(null)
     private val _isPersian = MutableStateFlow(true)
+    private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     private val _notificationPreferences = MutableStateFlow(NotificationPreferences())
     private val _hasNotificationPermission = MutableStateFlow(false)
     private val _testNotificationMessage = MutableStateFlow<String?>(null)
@@ -76,9 +79,9 @@ class AppViewModel(
         profileRepository.getAllProfiles(),
         vaccineRepository.getAllPendingVaccines(),
         checkupRepository.getAllCheckups(),
-        combine(_activeProfileId, _isPersian) { id, lang -> Pair(id, lang) },
+        combine(_activeProfileId, _isPersian, _themeMode) { id, lang, theme -> Triple(id, lang, theme) },
         _notificationSettingsState
-    ) { profiles, pendingVaccines, checkups, (activeId, isPersian), notifSettings ->
+    ) { profiles, pendingVaccines, checkups, (activeId, isPersian, themeMode), notifSettings ->
         val notificationPreferences = notifSettings.preferences
         val hasPermission = notifSettings.hasPermission
         val testMessage = notifSettings.testMessage
@@ -192,6 +195,7 @@ class AppViewModel(
             overdueCount = overdue,
             dueSoonCount = dueSoon,
             isPersian = isPersian,
+            themeMode = themeMode,
             isLoading = false,
             notificationPreferences = notificationPreferences,
             hasNotificationPermission = hasPermission,
@@ -205,6 +209,10 @@ class AppViewModel(
 
     fun selectProfile(profileId: String) {
         _activeProfileId.value = profileId
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
     }
 
     fun toggleLanguage() {
@@ -296,9 +304,8 @@ class AppViewModel(
             val today = todayLocalDate()
             if (type == ProfileType.CHILD) {
                 vaccineRepository.initializeVaccinesForProfile(id, birthDate, today)
-            } else {
-                checkupRepository.initializeStandardCheckupsForProfile(profile, today)
             }
+            checkupRepository.initializeStandardCheckupsForProfile(profile, today)
             _activeProfileId.value = id
             onSuccess(id)
         }

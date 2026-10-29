@@ -17,7 +17,10 @@ fun App(initialRoute: String? = null) {
     val viewModel: AppViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsState()
 
-    BehpayTheme(isRtl = state.isPersian) {
+    BehpayTheme(
+        isRtl = state.isPersian,
+        themeMode = state.themeMode
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

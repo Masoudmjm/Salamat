@@ -114,4 +114,32 @@ class CheckupCatalogTest {
         assertTrue(keys.contains("colorectal_screening")) // Age 50-70
         assertTrue(keys.contains("bone_density"))          // Age 60+
     }
+
+    @Test
+    fun testEligibleCheckupsForTenYearOldChild() {
+        val child = Profile(
+            id = "c10",
+            name = "سارا",
+            birthDate = LocalDate(2014, 1, 1),
+            gender = Gender.FEMALE,
+            type = ProfileType.CHILD,
+            avatarColor = 0,
+            createdAt = 0
+        )
+        val today = LocalDate(2024, 1, 1) // Age 10
+        val eligible = CheckupCatalog.getEligibleCheckups(child, today)
+        val keys = eligible.map { it.key }
+
+        assertTrue(keys.contains("pediatric_wellness"))
+        assertTrue(keys.contains("pediatric_dental"))
+        assertTrue(keys.contains("pediatric_vision"))
+        assertTrue(keys.contains("scoliosis_posture"))
+        assertTrue(keys.contains("pediatric_blood_pressure"))
+        assertTrue(keys.contains("anemia_screening"))
+
+        // Should NOT contain adult screenings
+        assertFalse(keys.contains("annual_blood_test"))
+        assertFalse(keys.contains("colorectal_screening"))
+        assertFalse(keys.contains("breast_screening"))
+    }
 }

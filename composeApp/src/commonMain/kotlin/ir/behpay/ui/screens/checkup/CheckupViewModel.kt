@@ -37,8 +37,8 @@ class CheckupViewModel(
     ) { profile, rawCheckups, filter, dialogCheckup, isAddOpen ->
         val today = todayLocalDate()
 
-        // Auto-initialize standard adult checkups if database is empty for this adult
-        if (profile != null && profile.type == ProfileType.ADULT && rawCheckups.isEmpty() && !hasAttemptedAutoInit) {
+        // Auto-initialize standard checkups if database is empty for this profile
+        if (profile != null && rawCheckups.isEmpty() && !hasAttemptedAutoInit) {
             hasAttemptedAutoInit = true
             viewModelScope.launch {
                 checkupRepository.initializeStandardCheckupsForProfile(profile, today)

@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import ir.behpay.core.notification.NotificationPreferences
 import ir.behpay.core.ui.theme.BehpayTheme
+import ir.behpay.core.ui.theme.ThemeMode
 import ir.behpay.ui.AppUiState
 import ir.behpay.ui.components.BehpayLogo
 
@@ -49,6 +50,7 @@ fun SettingsScreen(
     state: AppUiState,
     onToggleLanguage: () -> Unit,
     onSetLanguage: (Boolean) -> Unit,
+    onSetThemeMode: ((ThemeMode) -> Unit)? = null,
     onUpdateNotificationPreferences: ((NotificationPreferences) -> Unit)? = null,
     onCheckNotificationPermission: (() -> Unit)? = null,
     onRequestNotificationPermission: (() -> Unit)? = null,
@@ -116,7 +118,58 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Health Reminders & Notifications
+        // 2. Display Theme (System Default, Light, Dark)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = if (state.isPersian) "حالت نمایش و تم" else "Display Theme",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (state.isPersian)
+                            "تم رنگی برنامه را انتخاب کنید:"
+                        else
+                            "Choose your preferred app appearance:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.SYSTEM,
+                            onClick = { onSetThemeMode?.invoke(ThemeMode.SYSTEM) },
+                            label = { Text(if (state.isPersian) "سیستم" else "System") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.LIGHT,
+                            onClick = { onSetThemeMode?.invoke(ThemeMode.LIGHT) },
+                            label = { Text(if (state.isPersian) "روشن" else "Light") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.DARK,
+                            onClick = { onSetThemeMode?.invoke(ThemeMode.DARK) },
+                            label = { Text(if (state.isPersian) "تاریک" else "Dark") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Health Reminders & Notifications
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,10 +65,12 @@ import androidx.compose.ui.tooling.preview.Preview
 private val AVATAR_COLORS = listOf(
     0xFF0A686D.toInt(), // Teal
     0xFFE76F51.toInt(), // Coral
-    0xFF264653.toInt(), // Deep Navy
-    0xFF2A9D8F.toInt(), // Mint Green
-    0xFFE9C46A.toInt(), // Warm Amber
-    0xFF8338EC.toInt()  // Soft Purple
+    0xFF2563EB.toInt(), // Royal Blue
+    0xFF7C3AED.toInt(), // Violet Purple
+    0xFFD97706.toInt(), // Amber
+    0xFFDB2777.toInt(), // Rose Pink
+    0xFF059669.toInt(), // Emerald Green
+    0xFF475569.toInt()  // Slate
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -356,20 +359,21 @@ fun AddProfileScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                androidx.compose.foundation.lazy.LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AVATAR_COLORS.forEach { colorInt ->
+                    items(AVATAR_COLORS) { colorInt ->
                         val isSelected = selectedColor == colorInt
+                        val itemColor = Color(colorInt)
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
-                                .background(Color(colorInt))
+                                .background(itemColor)
                                 .clickable { selectedColor = colorInt }
                                 .then(
-                                    if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                    if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                     else Modifier
                                 ),
                             contentAlignment = Alignment.Center
@@ -379,7 +383,7 @@ fun AddProfileScreen(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
