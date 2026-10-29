@@ -55,8 +55,6 @@ class BehpayNotificationReceiver : BroadcastReceiver() {
         val monochromeId = context.resources.getIdentifier("ic_launcher_monochrome", "drawable", context.packageName)
         val iconRes = if (monochromeId != 0) {
             monochromeId
-        } else if (context.applicationInfo.icon != 0) {
-            context.applicationInfo.icon
         } else {
             android.R.drawable.ic_dialog_info
         }

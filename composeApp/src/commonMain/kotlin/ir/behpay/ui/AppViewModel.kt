@@ -234,7 +234,10 @@ class AppViewModel(
 
     fun sendTestNotification() {
         viewModelScope.launch {
-            val hasPerm = notificationScheduler.hasPermission()
+            var hasPerm = notificationScheduler.hasPermission()
+            if (!hasPerm) {
+                hasPerm = notificationScheduler.requestPermission()
+            }
             _hasNotificationPermission.value = hasPerm
             val isFa = _isPersian.value
             if (!hasPerm) {

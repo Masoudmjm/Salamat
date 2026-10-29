@@ -36,19 +36,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.behpay.core.datetime.toPersianDigits
 import ir.behpay.core.model.GrowthRecord
+import ir.behpay.core.model.Profile
+import ir.behpay.core.model.ProfileType
 import ir.behpay.ui.screens.growth.GrowthChartMetric
 
 @Composable
 fun GrowthChartCard(
     records: List<GrowthRecord>,
-    isChild: Boolean,
-    idealWeightRange: Pair<Double, Double>?,
+    isChild: Boolean = false,
+    idealWeightRange: Pair<Double, Double>? = null,
     isPersian: Boolean,
+    profile: Profile? = null,
     modifier: Modifier = Modifier
 ) {
-    val availableMetrics = remember(records, isChild) {
-        GrowthChartDataHelper.getAvailableMetrics(records, isChild)
+    val effectiveIsChild = profile?.let { it.type == ProfileType.CHILD } ?: isChild
+
+    val availableMetrics = remember(records, effectiveIsChild) {
+        GrowthChartDataHelper.getAvailableMetrics(records, effectiveIsChild)
     }
 
     var selectedMetric by remember(availableMetrics) {
@@ -60,8 +66,8 @@ fun GrowthChartCard(
         selectedMetric = availableMetrics.first()
     }
 
-    val points = remember(records, selectedMetric, isPersian) {
-        GrowthChartDataHelper.extractPoints(records, selectedMetric, isPersian)
+    val points = remember(records, selectedMetric, isPersian, profile) {
+        GrowthChartDataHelper.extractPoints(records, selectedMetric, isPersian, profile)
     }
 
     val deltaSummary = remember(points, selectedMetric, isPersian) {
@@ -79,7 +85,7 @@ fun GrowthChartCard(
         GrowthChartMetric.BMI -> Color(0xFFE65100)               // Burnt Amber
     }
 
-    val healthyRange = when (selectedMetric) {
+    val fallbackHealthyRange = when (selectedMetric) {
         GrowthChartMetric.WEIGHT -> idealWeightRange?.let {
             if (it.first > 0 && it.second > 0) Pair(it.first.toFloat(), it.second.toFloat()) else null
         }
@@ -98,7 +104,9 @@ fun GrowthChartCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            // Header Row: Title & Latest Value
+            // Header Row: Title & Active Value
+            val activePoint = selectedPointIndex?.let { points.getOrNull(it) } ?: points.lastOrNull()
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -119,19 +127,28 @@ fun GrowthChartCard(
                     )
                 }
 
-                if (points.isNotEmpty()) {
-                    val activePoint = selectedPointIndex?.let { points.getOrNull(it) } ?: points.last()
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = metricColor.copy(alpha = 0.12f)
-                    ) {
-                        Text(
-                            text = activePoint.displayValue,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = metricColor
-                        )
+                if (activePoint != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = metricColor.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = activePoint.displayValue,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = metricColor
+                            )
+                        }
+                        if (!activePoint.ageText.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = activePoint.ageText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -172,6 +189,62 @@ fun GrowthChartCard(
                 }
             }
 
+            // Age-specific standard interval indicator for active measurement
+            if (activePoint?.healthyRange != null) {
+                val (minH, maxH) = activePoint.healthyRange
+                val unit = if (isPersian) selectedMetric.unitFa() else selectedMetric.unitEn()
+                val minStr = if (isPersian) minH.toString().toPersianDigits() else minH.toString()
+                val maxStr = if (isPersian) maxH.toString().toPersianDigits() else maxH.toString()
+                val agePrefix = if (!activePoint.ageText.isNullOrBlank()) "${activePoint.ageText}: " else ""
+
+                val (badgeColor, statusText) = when {
+                    activePoint.value < minH -> Pair(
+                        Color(0xFF0288D1),
+                        if (isPersian) "کمتر از محدوده استاندارد" else "Below standard"
+                    )
+                    activePoint.value > maxH -> Pair(
+                        Color(0xFFED6C02),
+                        if (isPersian) "بالاتر از محدوده استاندارد" else "Above standard"
+                    )
+                    else -> Pair(
+                        Color(0xFF2E7D32),
+                        if (isPersian) "در محدوده مناسب و مطلوب" else "Normal standard"
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(badgeColor.copy(alpha = 0.08f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isPersian)
+                            "محدوده مناسب $agePrefix$minStr تا $maxStr $unit"
+                        else
+                            "Standard range $agePrefix$minStr - $maxStr $unit",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = statusText,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // Chart Viewport or Guidance Fallback
@@ -180,7 +253,7 @@ fun GrowthChartCard(
                     points = points,
                     metric = selectedMetric,
                     accentColor = metricColor,
-                    healthyRange = healthyRange,
+                    healthyRange = fallbackHealthyRange,
                     isPersian = isPersian,
                     selectedIndex = selectedPointIndex,
                     onSelectIndex = { selectedPointIndex = it }
@@ -200,7 +273,7 @@ fun GrowthChartCard(
                     points = points,
                     metric = selectedMetric,
                     accentColor = metricColor,
-                    healthyRange = healthyRange,
+                    healthyRange = fallbackHealthyRange,
                     isPersian = isPersian,
                     selectedIndex = 0,
                     onSelectIndex = {}

@@ -2,7 +2,11 @@ package ir.behpay.ui.screens.growth.chart
 
 import ir.behpay.core.datetime.toJalali
 import ir.behpay.core.datetime.toPersianDigits
+import ir.behpay.core.growth.ChildGrowthStandard
 import ir.behpay.core.model.GrowthRecord
+import ir.behpay.core.model.Profile
+import ir.behpay.core.model.ProfileType
+import ir.behpay.ui.screens.growth.BmiCalculator
 import ir.behpay.ui.screens.growth.GrowthChartMetric
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
@@ -12,7 +16,10 @@ data class GrowthChartPoint(
     val date: LocalDate,
     val value: Float,
     val displayValue: String,
-    val dateFormatted: String
+    val dateFormatted: String,
+    val healthyRange: Pair<Float, Float>? = null,
+    val ageText: String? = null,
+    val isAppropriate: Boolean? = null
 )
 
 enum class TrendDirection {
@@ -34,15 +41,18 @@ data class GrowthDeltaSummary(
 object GrowthChartDataHelper {
 
     /**
-     * Extracts chronological chart points for the specified metric.
+     * Extracts chronological chart points for the specified metric,
+     * tailoring the standard healthy interval specifically for each age/point.
      */
     fun extractPoints(
         records: List<GrowthRecord>,
         metric: GrowthChartMetric,
-        isPersian: Boolean
+        isPersian: Boolean,
+        profile: Profile? = null
     ): List<GrowthChartPoint> {
         val chronological = records.sortedBy { it.date }
         val points = mutableListOf<GrowthChartPoint>()
+        val isChild = profile?.type == ProfileType.CHILD
 
         for (record in chronological) {
             val rawValue: Double? = when (metric) {
@@ -68,12 +78,55 @@ object GrowthChartDataHelper {
                     "$floatVal $unit".trim()
                 }
 
+                val ageText = profile?.birthDate?.let {
+                    ChildGrowthStandard.formatAge(it, record.date, isPersian)
+                }
+
+                val healthyRange: Pair<Float, Float>? = if (profile != null) {
+                    if (isChild) {
+                        val ageMonths = ChildGrowthStandard.calculateAgeMonths(profile.birthDate, record.date)
+                        when (metric) {
+                            GrowthChartMetric.WEIGHT -> {
+                                val range = ChildGrowthStandard.getHealthyWeightRangeForAge(ageMonths, profile.gender)
+                                Pair(range.first.toFloat(), range.second.toFloat())
+                            }
+                            GrowthChartMetric.HEIGHT -> {
+                                val range = ChildGrowthStandard.getHealthyHeightRangeForAge(ageMonths, profile.gender)
+                                Pair(range.first.toFloat(), range.second.toFloat())
+                            }
+                            GrowthChartMetric.HEAD_CIRCUMFERENCE -> {
+                                val range = ChildGrowthStandard.getHealthyHeadCircumferenceRangeForAge(ageMonths, profile.gender)
+                                Pair(range.first.toFloat(), range.second.toFloat())
+                            }
+                            GrowthChartMetric.BMI -> null
+                        }
+                    } else {
+                        when (metric) {
+                            GrowthChartMetric.WEIGHT -> {
+                                if (record.heightCm > 0) {
+                                    val range = BmiCalculator.calculateIdealWeightRange(record.heightCm)
+                                    Pair(range.first.toFloat(), range.second.toFloat())
+                                } else null
+                            }
+                            GrowthChartMetric.BMI -> Pair(18.5f, 24.9f)
+                            else -> null
+                        }
+                    }
+                } else null
+
+                val isAppropriate = healthyRange?.let { (minH, maxH) ->
+                    floatVal in minH..maxH
+                }
+
                 points.add(
                     GrowthChartPoint(
                         date = record.date,
                         value = floatVal,
                         displayValue = displayVal,
-                        dateFormatted = dateStr
+                        dateFormatted = dateStr,
+                        healthyRange = healthyRange,
+                        ageText = ageText,
+                        isAppropriate = isAppropriate
                     )
                 )
             }

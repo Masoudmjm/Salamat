@@ -165,8 +165,8 @@ class AndroidNotificationScheduler(
 
     override suspend fun requestPermission(): Boolean {
         if (!hasPermission()) {
-            val prompted = AndroidNotificationPermissionRequester.requestPrompt()
-            if (!prompted) {
+            val granted = AndroidNotificationPermissionRequester.requestPrompt()
+            if (!granted && !hasPermission()) {
                 openNotificationSettings()
             }
         }
@@ -220,8 +220,6 @@ class AndroidNotificationScheduler(
         val monochromeId = context.resources.getIdentifier("ic_launcher_monochrome", "drawable", context.packageName)
         val iconRes = if (monochromeId != 0) {
             monochromeId
-        } else if (context.applicationInfo.icon != 0) {
-            context.applicationInfo.icon
         } else {
             android.R.drawable.ic_dialog_info
         }

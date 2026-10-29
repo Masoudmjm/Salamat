@@ -19,11 +19,14 @@ import ir.behpay.di.initKoinAndroid
 class MainActivity : ComponentActivity() {
 
     private var targetRoute by mutableStateOf<String?>(null)
+    private var permissionCallback: ((Boolean) -> Unit)? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        // Permission state is observed via LifecycleEventEffect in AppScaffold / SettingsScreen
+    ) { isGranted ->
+        val cb = permissionCallback
+        permissionCallback = null
+        cb?.invoke(isGranted)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,12 +39,12 @@ class MainActivity : ComponentActivity() {
 
         targetRoute = intent?.getStringExtra("route")
 
-        AndroidNotificationPermissionRequester.register(this) {
-            requestNotificationPermissionPrompt()
+        AndroidNotificationPermissionRequester.register(this) { callback ->
+            requestNotificationPermissionPrompt(callback)
         }
 
         // Prompt user on startup on Android 13+ (Tiramisu / API 33+) if not yet granted
-        requestNotificationPermissionPrompt()
+        requestNotificationPermissionPrompt(null)
 
         setContent {
             App(initialRoute = targetRoute)
@@ -54,15 +57,20 @@ class MainActivity : ComponentActivity() {
         targetRoute = intent.getStringExtra("route")
     }
 
-    private fun requestNotificationPermissionPrompt() {
+    private fun requestNotificationPermissionPrompt(onResult: ((Boolean) -> Unit)?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
+                permissionCallback = onResult
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                onResult?.invoke(true)
             }
+        } else {
+            onResult?.invoke(true)
         }
     }
 

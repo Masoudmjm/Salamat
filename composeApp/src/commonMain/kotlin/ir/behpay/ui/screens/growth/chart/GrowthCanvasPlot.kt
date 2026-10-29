@@ -44,7 +44,7 @@ fun GrowthCanvasPlot(
     points: List<GrowthChartPoint>,
     metric: GrowthChartMetric,
     accentColor: Color,
-    healthyRange: Pair<Float, Float>?,
+    healthyRange: Pair<Float, Float>? = null,
     isPersian: Boolean,
     modifier: Modifier = Modifier,
     selectedIndex: Int? = null,
@@ -126,21 +126,30 @@ fun GrowthCanvasPlot(
             if (points.size == 1) {
                 drawSinglePointPlot(
                     point = points.first(),
+                    metric = metric,
                     centerX = size.width / 2f,
                     centerY = size.height / 2f,
                     accentColor = accentColor,
                     surfaceColor = surfaceColor,
                     textMeasurer = textMeasurer,
                     tooltipTitleStyle = tooltipTitleStyle,
-                    tooltipSubStyle = tooltipSubStyle
+                    tooltipSubStyle = tooltipSubStyle,
+                    isPersian = isPersian
                 )
                 return@Canvas
             }
 
-            // Calculate min and max bounds for Y axis
+            // Calculate min and max bounds for Y axis, incorporating both recorded values and age-specific healthy ranges
             val pointValues = points.map { it.value }
             var minY = pointValues.minOrNull() ?: 0f
             var maxY = pointValues.maxOrNull() ?: 100f
+
+            for (pt in points) {
+                pt.healthyRange?.let { (hMin, hMax) ->
+                    if (hMin > 0f) minY = min(minY, hMin)
+                    if (hMax > 0f) maxY = max(maxY, hMax)
+                }
+            }
 
             if (healthyRange != null) {
                 minY = min(minY, healthyRange.first)
@@ -157,8 +166,96 @@ fun GrowthCanvasPlot(
                 return topPadding + (1f - ratio) * chartHeight
             }
 
-            // 1. Draw Healthy Zone Band if provided
-            if (healthyRange != null && healthyRange.first > 0 && healthyRange.second > 0) {
+            // 1. Draw Healthy Zone Band (Dynamic age-specific standard curve, or fallback static range)
+            val hasPointRanges = points.any { it.healthyRange != null && it.healthyRange.first > 0f }
+            val stepX = chartWidth / (points.size - 1)
+            val animatedPoints = points.indices.map { i ->
+                val px = leftPadding + i * stepX
+                val targetPy = valueToY(points[i].value)
+                val baseY = topPadding + chartHeight
+                val currentPy = baseY - (baseY - targetPy) * progressAnim.value
+                Offset(px, currentPy)
+            }
+
+            if (hasPointRanges) {
+                val validIndices = points.indices.filter { points[it].healthyRange != null && points[it].healthyRange!!.first > 0 }
+                if (validIndices.size >= 2) {
+                    val zoneFillPath = Path()
+                    val upperLinePath = Path()
+                    val lowerLinePath = Path()
+
+                    val firstIdx = validIndices.first()
+                    val firstR = points[firstIdx].healthyRange!!
+                    val firstPos = animatedPoints[firstIdx]
+                    val firstTopY = valueToY(firstR.second)
+                    val firstBotY = valueToY(firstR.first)
+
+                    zoneFillPath.moveTo(firstPos.x, firstTopY)
+                    upperLinePath.moveTo(firstPos.x, firstTopY)
+                    lowerLinePath.moveTo(firstPos.x, firstBotY)
+
+                    // Forward pass: Upper boundary curve
+                    for (k in 0 until validIndices.size - 1) {
+                        val i0 = validIndices[k]
+                        val i1 = validIndices[k + 1]
+                        val pos0 = animatedPoints[i0]
+                        val pos1 = animatedPoints[i1]
+                        val r0 = points[i0].healthyRange!!
+                        val r1 = points[i1].healthyRange!!
+                        val yTop0 = valueToY(r0.second)
+                        val yTop1 = valueToY(r1.second)
+                        val midX = (pos0.x + pos1.x) / 2f
+
+                        zoneFillPath.cubicTo(midX, yTop0, midX, yTop1, pos1.x, yTop1)
+                        upperLinePath.cubicTo(midX, yTop0, midX, yTop1, pos1.x, yTop1)
+                    }
+
+                    // Line to bottom of last point
+                    val lastIdx = validIndices.last()
+                    val lastR = points[lastIdx].healthyRange!!
+                    val lastPos = animatedPoints[lastIdx]
+                    val lastBotY = valueToY(lastR.first)
+                    zoneFillPath.lineTo(lastPos.x, lastBotY)
+
+                    // Backward pass: Lower boundary curve
+                    for (k in validIndices.size - 1 downTo 1) {
+                        val i1 = validIndices[k]
+                        val i0 = validIndices[k - 1]
+                        val pos1 = animatedPoints[i1]
+                        val pos0 = animatedPoints[i0]
+                        val r1 = points[i1].healthyRange!!
+                        val r0 = points[i0].healthyRange!!
+                        val yBot1 = valueToY(r1.first)
+                        val yBot0 = valueToY(r0.first)
+                        val midX = (pos1.x + pos0.x) / 2f
+
+                        zoneFillPath.cubicTo(midX, yBot1, midX, yBot0, pos0.x, yBot0)
+                    }
+                    zoneFillPath.close()
+
+                    // Lower line path from first to last
+                    for (k in 0 until validIndices.size - 1) {
+                        val i0 = validIndices[k]
+                        val i1 = validIndices[k + 1]
+                        val pos0 = animatedPoints[i0]
+                        val pos1 = animatedPoints[i1]
+                        val r0 = points[i0].healthyRange!!
+                        val r1 = points[i1].healthyRange!!
+                        val yBot0 = valueToY(r0.first)
+                        val yBot1 = valueToY(r1.first)
+                        val midX = (pos0.x + pos1.x) / 2f
+
+                        lowerLinePath.cubicTo(midX, yBot0, midX, yBot1, pos1.x, yBot1)
+                    }
+
+                    drawPath(zoneFillPath, healthyZoneColor)
+
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                    drawPath(upperLinePath, healthyLineColor, style = Stroke(width = 1.dp.toPx(), pathEffect = dashEffect))
+                    drawPath(lowerLinePath, healthyLineColor, style = Stroke(width = 1.dp.toPx(), pathEffect = dashEffect))
+                }
+            } else if (healthyRange != null && healthyRange.first > 0 && healthyRange.second > 0) {
+                // Fallback static band across chart
                 val bandTopY = valueToY(healthyRange.second)
                 val bandBottomY = valueToY(healthyRange.first)
                 val bandHeight = bandBottomY - bandTopY
@@ -169,7 +266,6 @@ fun GrowthCanvasPlot(
                         size = Size(chartWidth, bandHeight),
                         cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                     )
-                    // Dashed lines for bounds
                     val dashPathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
                     drawLine(
                         color = healthyLineColor,
@@ -212,17 +308,7 @@ fun GrowthCanvasPlot(
                 )
             }
 
-            // 3. Map Points to Canvas Coordinates
-            val stepX = chartWidth / (points.size - 1)
-            val animatedPoints = points.indices.map { i ->
-                val px = leftPadding + i * stepX
-                val targetPy = valueToY(points[i].value)
-                val baseY = topPadding + chartHeight
-                val currentPy = baseY - (baseY - targetPy) * progressAnim.value
-                Offset(px, currentPy)
-            }
-
-            // 4. Draw Smooth Spline (Cubic Bézier)
+            // 3. Draw Smooth Spline (Cubic Bézier)
             val strokePath = Path()
             val fillPath = Path()
 
@@ -275,7 +361,7 @@ fun GrowthCanvasPlot(
                 )
             )
 
-            // 5. Draw X-Axis Date Labels & Measurement Dots
+            // 4. Draw X-Axis Date Labels & Measurement Dots
             for (i in points.indices) {
                 val pos = animatedPoints[i]
                 val dateLabel = points[i].dateFormatted
@@ -311,7 +397,7 @@ fun GrowthCanvasPlot(
                 )
             }
 
-            // 6. Interactive Scrubber & Floating Tooltip
+            // 5. Interactive Scrubber & Floating Tooltip with Age-Specific Interval
             val activeIdx = selectedIndex ?: (points.size - 1)
             if (activeIdx in points.indices) {
                 val activePoint = points[activeIdx]
@@ -346,6 +432,7 @@ fun GrowthCanvasPlot(
                 // Render Floating Tooltip
                 drawTooltip(
                     point = activePoint,
+                    metric = metric,
                     anchor = activePos,
                     chartWidth = size.width,
                     chartHeight = size.height,
@@ -353,7 +440,8 @@ fun GrowthCanvasPlot(
                     accentColor = accentColor,
                     textMeasurer = textMeasurer,
                     tooltipTitleStyle = tooltipTitleStyle,
-                    tooltipSubStyle = tooltipSubStyle
+                    tooltipSubStyle = tooltipSubStyle,
+                    isPersian = isPersian
                 )
             }
         }
@@ -362,13 +450,15 @@ fun GrowthCanvasPlot(
 
 private fun DrawScope.drawSinglePointPlot(
     point: GrowthChartPoint,
+    metric: GrowthChartMetric,
     centerX: Float,
     centerY: Float,
     accentColor: Color,
     surfaceColor: Color,
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
     tooltipTitleStyle: TextStyle,
-    tooltipSubStyle: TextStyle
+    tooltipSubStyle: TextStyle,
+    isPersian: Boolean
 ) {
     // Large pulsating marker
     drawCircle(
@@ -393,8 +483,9 @@ private fun DrawScope.drawSinglePointPlot(
         center = Offset(centerX, centerY)
     )
 
+    val dateAndAge = if (!point.ageText.isNullOrBlank()) "${point.dateFormatted} • ${point.ageText}" else point.dateFormatted
     val titleMeas = textMeasurer.measure(text = point.displayValue, style = tooltipTitleStyle)
-    val subMeas = textMeasurer.measure(text = point.dateFormatted, style = tooltipSubStyle)
+    val subMeas = textMeasurer.measure(text = dateAndAge, style = tooltipSubStyle)
 
     val textY = centerY + 32.dp.toPx()
     drawText(
@@ -405,10 +496,29 @@ private fun DrawScope.drawSinglePointPlot(
         textLayoutResult = subMeas,
         topLeft = Offset(centerX - subMeas.size.width / 2f, textY + titleMeas.size.height + 2.dp.toPx())
     )
+
+    if (point.healthyRange != null) {
+        val (minH, maxH) = point.healthyRange
+        val unit = if (isPersian) metric.unitFa() else metric.unitEn()
+        val minStr = if (isPersian) minH.toString().toPersianDigits() else minH.toString()
+        val maxStr = if (isPersian) maxH.toString().toPersianDigits() else maxH.toString()
+        val intervalText = if (isPersian) "محدوده استاندارد این سن: $minStr تا $maxStr $unit" else "Standard for age: $minStr - $maxStr $unit"
+        val rangeStyle = TextStyle(
+            color = Color(0xFF2E7D32),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium
+        )
+        val rangeMeas = textMeasurer.measure(text = intervalText, style = rangeStyle)
+        drawText(
+            textLayoutResult = rangeMeas,
+            topLeft = Offset(centerX - rangeMeas.size.width / 2f, textY + titleMeas.size.height + subMeas.size.height + 4.dp.toPx())
+        )
+    }
 }
 
 private fun DrawScope.drawTooltip(
     point: GrowthChartPoint,
+    metric: GrowthChartMetric,
     anchor: Offset,
     chartWidth: Float,
     chartHeight: Float,
@@ -416,16 +526,39 @@ private fun DrawScope.drawTooltip(
     accentColor: Color,
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
     tooltipTitleStyle: TextStyle,
-    tooltipSubStyle: TextStyle
+    tooltipSubStyle: TextStyle,
+    isPersian: Boolean
 ) {
+    val dateAndAge = if (!point.ageText.isNullOrBlank()) "${point.dateFormatted} • ${point.ageText}" else point.dateFormatted
     val titleMeas = textMeasurer.measure(text = point.displayValue, style = tooltipTitleStyle)
-    val subMeas = textMeasurer.measure(text = point.dateFormatted, style = tooltipSubStyle)
+    val subMeas = textMeasurer.measure(text = dateAndAge, style = tooltipSubStyle)
 
-    val contentW = max(titleMeas.size.width, subMeas.size.width).toFloat()
+    val rangeText: String? = point.healthyRange?.let { (minH, maxH) ->
+        val unit = if (isPersian) metric.unitFa() else metric.unitEn()
+        val minStr = if (isPersian) minH.toString().toPersianDigits() else minH.toString()
+        val maxStr = if (isPersian) maxH.toString().toPersianDigits() else maxH.toString()
+        if (isPersian) "محدوده مناسب این سن: $minStr تا $maxStr $unit" else "Healthy for age: $minStr - $maxStr $unit"
+    }
+
+    val rangeStyle = TextStyle(
+        color = Color(0xFF2E7D32),
+        fontSize = 8.5.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+    val rangeMeas = rangeText?.let { textMeasurer.measure(text = it, style = rangeStyle) }
+
+    var contentW = max(titleMeas.size.width, subMeas.size.width).toFloat()
+    if (rangeMeas != null) {
+        contentW = max(contentW, rangeMeas.size.width.toFloat())
+    }
+
     val boxPaddingX = 10.dp.toPx()
     val boxPaddingY = 6.dp.toPx()
     val boxWidth = contentW + boxPaddingX * 2
-    val boxHeight = titleMeas.size.height + subMeas.size.height + boxPaddingY * 2 + 2.dp.toPx()
+    var boxHeight = titleMeas.size.height + subMeas.size.height + boxPaddingY * 2 + 2.dp.toPx()
+    if (rangeMeas != null) {
+        boxHeight += rangeMeas.size.height + 2.dp.toPx()
+    }
 
     // Determine X placement (prevent overflow left/right)
     var boxLeft = anchor.x - boxWidth / 2f
@@ -475,4 +608,13 @@ private fun DrawScope.drawTooltip(
         textLayoutResult = subMeas,
         topLeft = Offset(subX, subY)
     )
+
+    if (rangeMeas != null) {
+        val rangeX = boxLeft + (boxWidth - rangeMeas.size.width) / 2f
+        val rangeY = subY + subMeas.size.height + 2.dp.toPx()
+        drawText(
+            textLayoutResult = rangeMeas,
+            topLeft = Offset(rangeX, rangeY)
+        )
+    }
 }

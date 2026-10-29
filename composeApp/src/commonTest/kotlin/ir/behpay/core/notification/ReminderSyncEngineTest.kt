@@ -14,8 +14,11 @@ import kotlin.test.assertTrue
 
 class FakeNotificationScheduler : NotificationScheduler {
     val scheduledItems = mutableListOf<NotificationItem>()
+    val immediateItems = mutableListOf<NotificationItem>()
     var cancelledIds = mutableListOf<String>()
     var cancelAllCalled = false
+    var permissionGranted = true
+    var requestPermissionCalled = false
 
     override suspend fun schedule(item: NotificationItem) {
         scheduledItems.add(item)
@@ -30,10 +33,14 @@ class FakeNotificationScheduler : NotificationScheduler {
         scheduledItems.clear()
     }
 
-    override suspend fun hasPermission(): Boolean = true
-    override suspend fun requestPermission(): Boolean = true
+    override suspend fun hasPermission(): Boolean = permissionGranted
+    override suspend fun requestPermission(): Boolean {
+        requestPermissionCalled = true
+        permissionGranted = true
+        return true
+    }
     override suspend fun showImmediateNotification(item: NotificationItem) {
-        scheduledItems.add(item)
+        immediateItems.add(item)
     }
 }
 

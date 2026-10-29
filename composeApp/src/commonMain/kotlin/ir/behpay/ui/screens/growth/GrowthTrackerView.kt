@@ -78,7 +78,8 @@ fun GrowthTrackerView(
                     records = state.records,
                     isChild = isChild,
                     idealWeightRange = state.idealWeightRange,
-                    isPersian = isPersian
+                    isPersian = isPersian,
+                    profile = state.profile
                 )
             }
         }

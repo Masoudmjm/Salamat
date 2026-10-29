@@ -1,6 +1,8 @@
 package ir.behpay.core.growth
 
+import ir.behpay.core.datetime.toPersianDigits
 import ir.behpay.core.model.Gender
+import kotlinx.datetime.LocalDate
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -205,5 +207,209 @@ object ChildGrowthStandard {
         if (heightCm <= 0.0) return 0.0
         val (_, p50, _) = interpolatePercentiles(heightCm, gender)
         return (p50 * 10.0).roundToInt() / 10.0
+    }
+
+    data class AgeGrowthAnchor(
+        val ageMonths: Double,
+        val p3: Double,
+        val p50: Double,
+        val p97: Double
+    )
+
+    // WHO Weight-for-Age Standards (kg)
+    private val BOYS_WEIGHT_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 2.5, 3.3, 4.4),
+        AgeGrowthAnchor(1.0, 3.4, 4.5, 5.8),
+        AgeGrowthAnchor(2.0, 4.3, 5.6, 7.1),
+        AgeGrowthAnchor(3.0, 5.0, 6.4, 8.0),
+        AgeGrowthAnchor(4.0, 5.6, 7.0, 8.7),
+        AgeGrowthAnchor(6.0, 6.4, 7.9, 9.8),
+        AgeGrowthAnchor(9.0, 7.2, 8.9, 11.0),
+        AgeGrowthAnchor(12.0, 7.7, 9.6, 12.0),
+        AgeGrowthAnchor(18.0, 8.8, 10.9, 13.7),
+        AgeGrowthAnchor(24.0, 9.7, 12.2, 15.3),
+        AgeGrowthAnchor(36.0, 11.3, 14.3, 18.3),
+        AgeGrowthAnchor(48.0, 12.7, 16.3, 21.2),
+        AgeGrowthAnchor(60.0, 14.1, 18.3, 24.2),
+        AgeGrowthAnchor(72.0, 15.9, 20.5, 27.1),
+        AgeGrowthAnchor(84.0, 17.7, 22.9, 30.7),
+        AgeGrowthAnchor(96.0, 19.5, 25.4, 34.7),
+        AgeGrowthAnchor(108.0, 21.3, 28.1, 39.4),
+        AgeGrowthAnchor(120.0, 23.3, 31.2, 45.0)
+    )
+
+    private val GIRLS_WEIGHT_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 2.4, 3.2, 4.2),
+        AgeGrowthAnchor(1.0, 3.2, 4.2, 5.5),
+        AgeGrowthAnchor(2.0, 3.9, 5.1, 6.6),
+        AgeGrowthAnchor(3.0, 4.5, 5.8, 7.5),
+        AgeGrowthAnchor(4.0, 5.0, 6.4, 8.2),
+        AgeGrowthAnchor(6.0, 5.7, 7.3, 9.3),
+        AgeGrowthAnchor(9.0, 6.5, 8.2, 10.5),
+        AgeGrowthAnchor(12.0, 7.0, 8.9, 11.5),
+        AgeGrowthAnchor(18.0, 8.1, 10.2, 13.2),
+        AgeGrowthAnchor(24.0, 9.0, 11.5, 14.8),
+        AgeGrowthAnchor(36.0, 10.8, 13.9, 18.1),
+        AgeGrowthAnchor(48.0, 12.3, 16.1, 21.5),
+        AgeGrowthAnchor(60.0, 13.7, 18.2, 24.9),
+        AgeGrowthAnchor(72.0, 15.3, 20.2, 27.8),
+        AgeGrowthAnchor(84.0, 16.8, 22.4, 31.4),
+        AgeGrowthAnchor(96.0, 18.6, 25.0, 35.8),
+        AgeGrowthAnchor(108.0, 20.8, 28.2, 41.1),
+        AgeGrowthAnchor(120.0, 23.3, 31.9, 47.0)
+    )
+
+    // WHO Length/Height-for-Age Standards (cm)
+    private val BOYS_HEIGHT_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 46.1, 49.9, 53.7),
+        AgeGrowthAnchor(1.0, 50.8, 54.7, 58.6),
+        AgeGrowthAnchor(2.0, 54.4, 58.4, 62.4),
+        AgeGrowthAnchor(3.0, 57.3, 61.4, 65.5),
+        AgeGrowthAnchor(4.0, 59.7, 63.9, 68.0),
+        AgeGrowthAnchor(6.0, 63.6, 67.6, 71.6),
+        AgeGrowthAnchor(9.0, 67.7, 72.0, 76.5),
+        AgeGrowthAnchor(12.0, 71.0, 75.7, 80.5),
+        AgeGrowthAnchor(18.0, 76.9, 82.3, 87.7),
+        AgeGrowthAnchor(24.0, 81.7, 87.8, 93.9),
+        AgeGrowthAnchor(36.0, 88.7, 96.1, 103.5),
+        AgeGrowthAnchor(48.0, 94.9, 103.3, 111.7),
+        AgeGrowthAnchor(60.0, 100.7, 110.0, 119.2),
+        AgeGrowthAnchor(72.0, 106.5, 116.0, 126.0),
+        AgeGrowthAnchor(84.0, 111.8, 121.7, 132.3),
+        AgeGrowthAnchor(96.0, 116.8, 127.3, 138.4),
+        AgeGrowthAnchor(108.0, 121.5, 132.6, 144.3),
+        AgeGrowthAnchor(120.0, 126.0, 137.8, 150.2)
+    )
+
+    private val GIRLS_HEIGHT_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 45.4, 49.1, 52.9),
+        AgeGrowthAnchor(1.0, 49.8, 53.7, 57.6),
+        AgeGrowthAnchor(2.0, 53.2, 57.1, 61.1),
+        AgeGrowthAnchor(3.0, 55.6, 59.8, 64.0),
+        AgeGrowthAnchor(4.0, 57.8, 62.1, 66.4),
+        AgeGrowthAnchor(6.0, 61.2, 65.7, 70.3),
+        AgeGrowthAnchor(9.0, 65.3, 70.1, 75.0),
+        AgeGrowthAnchor(12.0, 68.9, 74.0, 79.2),
+        AgeGrowthAnchor(18.0, 74.9, 80.7, 86.5),
+        AgeGrowthAnchor(24.0, 80.0, 86.4, 92.9),
+        AgeGrowthAnchor(36.0, 87.4, 95.1, 102.7),
+        AgeGrowthAnchor(48.0, 94.1, 102.7, 111.3),
+        AgeGrowthAnchor(60.0, 99.9, 109.4, 118.9),
+        AgeGrowthAnchor(72.0, 105.5, 115.5, 125.5),
+        AgeGrowthAnchor(84.0, 110.8, 121.1, 131.7),
+        AgeGrowthAnchor(96.0, 115.9, 126.6, 138.0),
+        AgeGrowthAnchor(108.0, 120.9, 132.2, 144.5),
+        AgeGrowthAnchor(120.0, 126.2, 138.3, 151.4)
+    )
+
+    // WHO Head Circumference-for-Age Standards (cm)
+    private val BOYS_HEAD_CIRCUMFERENCE_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 32.1, 34.5, 36.9),
+        AgeGrowthAnchor(1.0, 35.1, 37.3, 39.5),
+        AgeGrowthAnchor(2.0, 37.0, 39.1, 41.3),
+        AgeGrowthAnchor(3.0, 38.3, 40.5, 42.7),
+        AgeGrowthAnchor(4.0, 39.4, 41.6, 43.8),
+        AgeGrowthAnchor(6.0, 41.0, 43.3, 45.4),
+        AgeGrowthAnchor(9.0, 42.6, 45.0, 47.0),
+        AgeGrowthAnchor(12.0, 43.8, 46.0, 48.2),
+        AgeGrowthAnchor(18.0, 45.1, 47.4, 49.5),
+        AgeGrowthAnchor(24.0, 46.0, 48.3, 50.4),
+        AgeGrowthAnchor(36.0, 47.0, 49.5, 51.6),
+        AgeGrowthAnchor(48.0, 47.8, 50.3, 52.5),
+        AgeGrowthAnchor(60.0, 48.4, 50.8, 53.2)
+    )
+
+    private val GIRLS_HEAD_CIRCUMFERENCE_FOR_AGE: List<AgeGrowthAnchor> = listOf(
+        AgeGrowthAnchor(0.0, 31.7, 33.9, 36.1),
+        AgeGrowthAnchor(1.0, 34.3, 36.5, 38.8),
+        AgeGrowthAnchor(2.0, 36.0, 38.3, 40.5),
+        AgeGrowthAnchor(3.0, 37.4, 39.5, 41.8),
+        AgeGrowthAnchor(4.0, 38.4, 40.6, 42.8),
+        AgeGrowthAnchor(6.0, 40.0, 42.2, 44.5),
+        AgeGrowthAnchor(9.0, 41.5, 43.8, 46.1),
+        AgeGrowthAnchor(12.0, 42.6, 44.9, 47.2),
+        AgeGrowthAnchor(18.0, 43.9, 46.2, 48.5),
+        AgeGrowthAnchor(24.0, 44.8, 47.2, 49.4),
+        AgeGrowthAnchor(36.0, 46.0, 48.4, 50.7),
+        AgeGrowthAnchor(48.0, 46.8, 49.3, 51.7),
+        AgeGrowthAnchor(60.0, 47.4, 50.0, 52.4)
+    )
+
+    private fun interpolateAgePercentiles(
+        ageMonths: Double,
+        table: List<AgeGrowthAnchor>
+    ): Triple<Double, Double, Double> {
+        val safeAge = max(0.0, ageMonths)
+        if (safeAge <= table.first().ageMonths) {
+            val first = table.first()
+            return Triple(first.p3, first.p50, first.p97)
+        }
+        if (safeAge >= table.last().ageMonths) {
+            val last = table.last()
+            return Triple(last.p3, last.p50, last.p97)
+        }
+        for (i in 0 until table.size - 1) {
+            val a = table[i]
+            val b = table[i + 1]
+            if (safeAge in a.ageMonths..b.ageMonths) {
+                val span = b.ageMonths - a.ageMonths
+                val t = if (span > 0) (safeAge - a.ageMonths) / span else 0.0
+                val p3 = a.p3 + t * (b.p3 - a.p3)
+                val p50 = a.p50 + t * (b.p50 - a.p50)
+                val p97 = a.p97 + t * (b.p97 - a.p97)
+                return Triple(p3, p50, p97)
+            }
+        }
+        val last = table.last()
+        return Triple(last.p3, last.p50, last.p97)
+    }
+
+    /**
+     * Healthy weight range (3rd to 97th percentile) tailored specifically for this age.
+     */
+    fun getHealthyWeightRangeForAge(ageMonths: Double, gender: Gender): Pair<Double, Double> {
+        val table = if (gender == Gender.FEMALE) GIRLS_WEIGHT_FOR_AGE else BOYS_WEIGHT_FOR_AGE
+        val (p3, _, p97) = interpolateAgePercentiles(ageMonths, table)
+        return Pair((p3 * 10.0).roundToInt() / 10.0, (p97 * 10.0).roundToInt() / 10.0)
+    }
+
+    /**
+     * Healthy height range (3rd to 97th percentile) tailored specifically for this age.
+     */
+    fun getHealthyHeightRangeForAge(ageMonths: Double, gender: Gender): Pair<Double, Double> {
+        val table = if (gender == Gender.FEMALE) GIRLS_HEIGHT_FOR_AGE else BOYS_HEIGHT_FOR_AGE
+        val (p3, _, p97) = interpolateAgePercentiles(ageMonths, table)
+        return Pair((p3 * 10.0).roundToInt() / 10.0, (p97 * 10.0).roundToInt() / 10.0)
+    }
+
+    /**
+     * Healthy head circumference range (3rd to 97th percentile) tailored specifically for this age.
+     */
+    fun getHealthyHeadCircumferenceRangeForAge(ageMonths: Double, gender: Gender): Pair<Double, Double> {
+        val table = if (gender == Gender.FEMALE) GIRLS_HEAD_CIRCUMFERENCE_FOR_AGE else BOYS_HEAD_CIRCUMFERENCE_FOR_AGE
+        val (p3, _, p97) = interpolateAgePercentiles(ageMonths, table)
+        return Pair((p3 * 10.0).roundToInt() / 10.0, (p97 * 10.0).roundToInt() / 10.0)
+    }
+
+    fun calculateAgeMonths(birthDate: LocalDate, recordDate: LocalDate): Double {
+        val days = (recordDate.toEpochDays() - birthDate.toEpochDays()).coerceAtLeast(0)
+        return days / 30.4375
+    }
+
+    fun formatAge(birthDate: LocalDate, recordDate: LocalDate, isPersian: Boolean): String {
+        val days = (recordDate.toEpochDays() - birthDate.toEpochDays()).coerceAtLeast(0)
+        val months = (days / 30.4375).roundToInt()
+        val years = months / 12
+        val remMonths = months % 12
+        return when {
+            months == 0 -> if (isPersian) "بدن تولد" else "At birth"
+            months < 12 -> if (isPersian) "${months.toString().toPersianDigits()} ماهگی" else "$months mos"
+            remMonths == 0 -> if (isPersian) "${years.toString().toPersianDigits()} سالگی" else "$years yrs"
+            else -> if (isPersian) {
+                "${years.toString().toPersianDigits()} سال و ${remMonths.toString().toPersianDigits()} ماهگی"
+            } else {
+                "$years y $remMonths m"
+            }
+        }
     }
 }

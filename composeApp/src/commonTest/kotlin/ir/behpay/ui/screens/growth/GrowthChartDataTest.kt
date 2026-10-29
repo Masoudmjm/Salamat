@@ -132,4 +132,49 @@ class GrowthChartDataTest {
         assertTrue(adultMetrics.contains(GrowthChartMetric.BMI))
         assertTrue(!adultMetrics.contains(GrowthChartMetric.HEAD_CIRCUMFERENCE))
     }
+
+    @Test
+    fun testExtractPointsWithProfileAssignsAgeSpecificIntervals() {
+        val child = ir.behpay.core.model.Profile(
+            id = "p1",
+            name = "سارا",
+            birthDate = LocalDate(2023, 5, 10),
+            gender = ir.behpay.core.model.Gender.FEMALE,
+            type = ir.behpay.core.model.ProfileType.CHILD,
+            avatarColor = 0,
+            createdAt = 0L
+        )
+
+        // r2 is 2023-11-05 (~6 months)
+        // r1 is 2024-03-15 (~10 months)
+        val records = listOf(r2, r1)
+        val points = GrowthChartDataHelper.extractPoints(
+            records = records,
+            metric = GrowthChartMetric.WEIGHT,
+            isPersian = false,
+            profile = child
+        )
+
+        assertEquals(2, points.size)
+
+        val p6mo = points[0]
+        val p10mo = points[1]
+
+        assertNotNull(p6mo.healthyRange)
+        assertNotNull(p10mo.healthyRange)
+        assertNotNull(p6mo.ageText)
+        assertNotNull(p10mo.ageText)
+
+        val r6mo = p6mo.healthyRange
+        val r10mo = p10mo.healthyRange
+        assertNotNull(r6mo)
+        assertNotNull(r10mo)
+
+        // Standard healthy range at 10 months must be strictly higher than at 6 months!
+        assertTrue(r10mo.first > r6mo.first)
+        assertTrue(r10mo.second > r6mo.second)
+
+        // r2 weight is 8.6kg at 6mo -> within 5.7 - 9.3 kg
+        assertEquals(true, p6mo.isAppropriate)
+    }
 }

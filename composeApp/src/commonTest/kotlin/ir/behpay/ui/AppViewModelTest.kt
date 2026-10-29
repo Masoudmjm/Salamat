@@ -22,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -226,6 +227,65 @@ class AppViewModelTest {
             assertEquals(30, updatedState.notificationPreferences.preferredMinute)
             assertFalse(updatedState.notificationPreferences.notify7DaysBefore)
             assertTrue(updatedState.notificationPreferences.notify1DayBefore)
+        }
+    }
+
+    @Test
+    fun testSendTestNotificationWhenPermissionGranted() = runTest {
+        notificationScheduler.permissionGranted = true
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state.isLoading) {
+                state = awaitItem()
+            }
+
+            viewModel.sendTestNotification()
+
+            var updatedState = awaitItem()
+            while (updatedState.testNotificationMessage == null) {
+                updatedState = awaitItem()
+            }
+
+            assertEquals(1, notificationScheduler.immediateItems.size)
+            val msg1 = updatedState.testNotificationMessage
+            assertNotNull(msg1)
+            assertTrue(msg1.contains("موفقیت") || msg1.contains("successfully"))
+        }
+    }
+
+    @Test
+    fun testSendTestNotificationFirstTimeRequestsPermissionAndSends() = runTest {
+        notificationScheduler.permissionGranted = false
+        notificationScheduler.requestPermissionCalled = false
+        notificationScheduler.immediateItems.clear()
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state.isLoading) {
+                state = awaitItem()
+            }
+
+            assertFalse(state.hasNotificationPermission)
+
+            // User taps "Send Test Notification" for the first time without prior permission
+            viewModel.sendTestNotification()
+
+            var updatedState = awaitItem()
+            while (updatedState.testNotificationMessage == null) {
+                updatedState = awaitItem()
+            }
+
+            // requestPermission was called, permission is now granted, notification was sent!
+            assertTrue(notificationScheduler.requestPermissionCalled)
+            assertTrue(updatedState.hasNotificationPermission)
+            assertEquals(1, notificationScheduler.immediateItems.size)
+            val msg2 = updatedState.testNotificationMessage
+            assertNotNull(msg2)
+            assertTrue(msg2.contains("موفقیت") || msg2.contains("successfully"))
         }
     }
 }

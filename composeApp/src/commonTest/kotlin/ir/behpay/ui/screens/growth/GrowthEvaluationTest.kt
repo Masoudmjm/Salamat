@@ -1,5 +1,8 @@
 package ir.behpay.ui.screens.growth
 
+import ir.behpay.core.growth.ChildGrowthStandard
+import ir.behpay.core.model.Gender
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -70,5 +73,63 @@ class GrowthEvaluationTest {
             assertTrue(category.recommendationEn().isNotBlank())
             assertTrue(category.colorHex() > 0)
         }
+    }
+
+    @Test
+    fun testChildGrowthStandardAgeBasedWeights() {
+        // At birth (0 months)
+        val (boyMin0, boyMax0) = ChildGrowthStandard.getHealthyWeightRangeForAge(0.0, Gender.MALE)
+        assertEquals(2.5, boyMin0)
+        assertEquals(4.4, boyMax0)
+
+        val (girlMin0, girlMax0) = ChildGrowthStandard.getHealthyWeightRangeForAge(0.0, Gender.FEMALE)
+        assertEquals(2.4, girlMin0)
+        assertEquals(4.2, girlMax0)
+
+        // At 12 months (1 year)
+        val (boyMin12, boyMax12) = ChildGrowthStandard.getHealthyWeightRangeForAge(12.0, Gender.MALE)
+        assertEquals(7.7, boyMin12)
+        assertEquals(12.0, boyMax12)
+
+        // Age 12 months must have higher standard weight range than at birth
+        assertTrue(boyMin12 > boyMin0)
+        assertTrue(boyMax12 > boyMax0)
+    }
+
+    @Test
+    fun testChildGrowthStandardAgeBasedHeightsAndHeadCircumference() {
+        // Height at birth
+        val (hMin0, hMax0) = ChildGrowthStandard.getHealthyHeightRangeForAge(0.0, Gender.MALE)
+        assertEquals(46.1, hMin0)
+        assertEquals(53.7, hMax0)
+
+        // Height at 24 months
+        val (hMin24, hMax24) = ChildGrowthStandard.getHealthyHeightRangeForAge(24.0, Gender.MALE)
+        assertEquals(81.7, hMin24)
+        assertEquals(93.9, hMax24)
+
+        // Head circumference at birth
+        val (hcMin0, hcMax0) = ChildGrowthStandard.getHealthyHeadCircumferenceRangeForAge(0.0, Gender.MALE)
+        assertEquals(32.1, hcMin0)
+        assertEquals(36.9, hcMax0)
+
+        // Head circumference at 12 months
+        val (hcMin12, hcMax12) = ChildGrowthStandard.getHealthyHeadCircumferenceRangeForAge(12.0, Gender.MALE)
+        assertEquals(43.8, hcMin12)
+        assertEquals(48.2, hcMax12)
+    }
+
+    @Test
+    fun testAgeCalculationAndFormatting() {
+        val birth = LocalDate(2023, 1, 1)
+        val recordDate = LocalDate(2023, 7, 1) // ~6 months
+        val months = ChildGrowthStandard.calculateAgeMonths(birth, recordDate)
+        assertTrue(months in 5.8..6.2)
+
+        val ageEn = ChildGrowthStandard.formatAge(birth, recordDate, isPersian = false)
+        assertEquals("6 mos", ageEn)
+
+        val ageFa = ChildGrowthStandard.formatAge(birth, recordDate, isPersian = true)
+        assertTrue(ageFa.contains("ماهگی"))
     }
 }
