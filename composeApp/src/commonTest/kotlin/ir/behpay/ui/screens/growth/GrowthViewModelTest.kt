@@ -106,7 +106,7 @@ class GrowthViewModelTest {
             assertNull(updated.bmiCategory)
             // Evaluated by child growth monitoring curves
             assertNotNull(updated.childEvaluation)
-            assertEquals(ChildGrowthStatus.APPROPRIATE, updated.childEvaluation?.status)
+            assertEquals(ChildGrowthStatus.APPROPRIATE, updated.childEvaluation.status)
             assertEquals(Pair(9.5, 12.1), updated.idealWeightRange)
         }
     }
@@ -203,6 +203,56 @@ class GrowthViewModelTest {
             viewModel.setAddDialogOpen(false)
             val closedState = awaitItem()
             assertFalse(closedState.isAddDialogOpen)
+        }
+    }
+
+    @Test
+    fun testTenYearOldChildRecordedAtAgeOneEvaluatesAsBabyNotAdult() = runTest {
+        // Boy born in 2014 (10 years old now)
+        val olderBoy = Profile(
+            id = "boy_10yo",
+            name = "بردیا",
+            birthDate = LocalDate(2014, 1, 1),
+            gender = Gender.MALE,
+            type = ProfileType.CHILD,
+            avatarColor = 0xFF0A686D.toInt(),
+            createdAt = 100L
+        )
+        profileRepo.saveProfile(olderBoy)
+
+        val viewModel = GrowthViewModel(
+            profileId = olderBoy.id,
+            profileRepository = profileRepo,
+            growthRepository = growthRepo
+        )
+
+        viewModel.uiState.test {
+            val initial = awaitItem().let { if (it.isLoading) awaitItem() else it }
+            assertTrue(initial.records.isEmpty())
+
+            // Add measurement for when he was 1 year old (2015-01-01): 10kg, 75cm
+            viewModel.addRecord(
+                date = LocalDate(2015, 1, 1),
+                weightKg = 10.0,
+                heightCm = 75.0,
+                headCircumferenceCm = 46.0,
+                notes = "یک سالگی"
+            )
+
+            val updated = awaitItem()
+            val latest = updated.latestRecord
+            assertNotNull(latest)
+            assertEquals(10.0, latest.weightKg)
+            assertEquals(75.0, latest.heightCm)
+
+            // Must NOT evaluate as adult BMI or underweight adult!
+            assertNull(updated.bmiCategory)
+
+            // Must evaluate as healthy baby on child growth curve
+            assertNotNull(updated.childEvaluation)
+            assertEquals(ChildGrowthStatus.APPROPRIATE, updated.childEvaluation.status)
+            // Healthy weight range for this 1yo boy: ~8.5kg to 10.8kg
+            assertEquals(Pair(8.5, 10.8), updated.idealWeightRange)
         }
     }
 }

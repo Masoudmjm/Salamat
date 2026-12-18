@@ -190,6 +190,60 @@ object ChildGrowthStandard {
     }
 
     /**
+     * Evaluates child growth proportionality according to WHO child growth standards.
+     * For children up to 5 years (<= 60 months) with height within 45-120cm, uses standard weight-for-height.
+     * Otherwise, evaluates weight against WHO weight-for-age standards (up to 10 years / 120 months).
+     */
+    fun evaluateForAge(
+        weightKg: Double,
+        heightCm: Double,
+        ageMonths: Double,
+        gender: Gender
+    ): ChildGrowthEvaluation {
+        if (weightKg <= 0.0) {
+            return ChildGrowthEvaluation(
+                status = ChildGrowthStatus.APPROPRIATE,
+                percentileEstimate = 50,
+                idealWeightRange = Pair(0.0, 0.0),
+                medianWeightKg = 0.0
+            )
+        }
+
+        // Weight-for-height is the pediatric gold standard for babies and toddlers <= 5 years with normal infant height
+        if (heightCm in 45.0..120.0 && ageMonths <= 60.0) {
+            return evaluateWeightForHeight(weightKg, heightCm, gender)
+        }
+
+        // Weight-for-age standard
+        val table = if (gender == Gender.FEMALE) GIRLS_WEIGHT_FOR_AGE else BOYS_WEIGHT_FOR_AGE
+        val (p3, p50, p97) = interpolateAgePercentiles(ageMonths, table)
+
+        val status = when {
+            weightKg < p3 -> ChildGrowthStatus.UNDERWEIGHT_FOR_HEIGHT
+            weightKg <= p97 -> ChildGrowthStatus.APPROPRIATE
+            else -> ChildGrowthStatus.OVERWEIGHT_FOR_HEIGHT
+        }
+
+        val percentile = when {
+            weightKg <= p3 -> max(1, ((weightKg / p3) * 3.0).roundToInt())
+            weightKg <= p50 -> (3.0 + ((weightKg - p3) / (p50 - p3)) * 47.0).roundToInt()
+            weightKg <= p97 -> (50.0 + ((weightKg - p50) / (p97 - p50)) * 47.0).roundToInt()
+            else -> min(99, (97.0 + ((weightKg - p97) / (p97 * 0.15)) * 2.0).roundToInt())
+        }
+
+        val minKg = (p3 * 10.0).roundToInt() / 10.0
+        val maxKg = (p97 * 10.0).roundToInt() / 10.0
+        val medianKg = (p50 * 10.0).roundToInt() / 10.0
+
+        return ChildGrowthEvaluation(
+            status = status,
+            percentileEstimate = percentile,
+            idealWeightRange = Pair(minKg, maxKg),
+            medianWeightKg = medianKg
+        )
+    }
+
+    /**
      * Healthy weight range (3rd to 97th percentile of the growth monitoring chart) for a child of given height.
      */
     fun getHealthyWeightRange(heightCm: Double, gender: Gender): Pair<Double, Double> {
@@ -402,7 +456,7 @@ object ChildGrowthStandard {
         val years = months / 12
         val remMonths = months % 12
         return when {
-            months == 0 -> if (isPersian) "بدن تولد" else "At birth"
+            months == 0 -> if (isPersian) "بدو تولد" else "At birth"
             months < 12 -> if (isPersian) "${months.toString().toPersianDigits()} ماهگی" else "$months mos"
             remMonths == 0 -> if (isPersian) "${years.toString().toPersianDigits()} سالگی" else "$years yrs"
             else -> if (isPersian) {

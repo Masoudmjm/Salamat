@@ -36,24 +36,43 @@ class GrowthViewModel(
                 .thenByDescending { it.createdAt }
         )
         val latest = sortedRecords.firstOrNull()
-        val isChild = profile?.type == ProfileType.CHILD
         val gender = profile?.gender ?: Gender.MALE
 
-        val childEvaluation = if (isChild && latest != null) {
-            ChildGrowthStandard.evaluateWeightForHeight(latest.weightKg, latest.heightCm, gender)
+        val ageMonthsAtLatest = if (profile?.birthDate != null && latest != null) {
+            ChildGrowthStandard.calculateAgeMonths(profile.birthDate, latest.date)
+        } else null
+
+        val isChildAtLatest = if (ageMonthsAtLatest != null) {
+            ageMonthsAtLatest < 216.0 // Under 18 years at measurement date
+        } else {
+            profile?.type == ProfileType.CHILD
+        }
+
+        val childEvaluation = if (isChildAtLatest && latest != null) {
+            if (ageMonthsAtLatest != null) {
+                ChildGrowthStandard.evaluateForAge(latest.weightKg, latest.heightCm, ageMonthsAtLatest, gender)
+            } else {
+                ChildGrowthStandard.evaluateWeightForHeight(latest.weightKg, latest.heightCm, gender)
+            }
         } else {
             null
         }
 
-        val bmiCategory = if (!isChild && latest != null) {
+        val bmiCategory = if (!isChildAtLatest && latest != null) {
             BmiCalculator.getBmiCategory(latest.bmi)
         } else {
             null
         }
 
         val idealWeightRange = latest?.let {
-            if (isChild) {
-                ChildGrowthStandard.getHealthyWeightRange(it.heightCm, gender)
+            if (isChildAtLatest) {
+                if (it.heightCm in 45.0..120.0 && (ageMonthsAtLatest == null || ageMonthsAtLatest <= 60.0)) {
+                    ChildGrowthStandard.getHealthyWeightRange(it.heightCm, gender)
+                } else if (ageMonthsAtLatest != null && ageMonthsAtLatest <= 120.0) {
+                    ChildGrowthStandard.getHealthyWeightRangeForAge(ageMonthsAtLatest, gender)
+                } else {
+                    BmiCalculator.calculateIdealWeightRange(it.heightCm)
+                }
             } else {
                 BmiCalculator.calculateIdealWeightRange(it.heightCm)
             }

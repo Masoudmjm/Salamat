@@ -275,8 +275,8 @@ fun GrowthChartCard(
                     accentColor = metricColor,
                     healthyRange = fallbackHealthyRange,
                     isPersian = isPersian,
-                    selectedIndex = 0,
-                    onSelectIndex = {}
+                    selectedIndex = selectedPointIndex,
+                    onSelectIndex = { selectedPointIndex = it }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(

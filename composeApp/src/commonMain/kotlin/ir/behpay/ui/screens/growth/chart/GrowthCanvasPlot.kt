@@ -92,22 +92,41 @@ fun GrowthCanvasPlot(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(240.dp)
                 .padding(vertical = 8.dp)
-                .pointerInput(points) {
+                .pointerInput(points, selectedIndex) {
                     detectTapGestures(
                         onTap = { offset ->
+                            val leftPadding = 50.dp.toPx()
+                            val rightPadding = 24.dp.toPx()
+                            val chartWidth = size.width - leftPadding - rightPadding
+                            val tapThreshold = 28.dp.toPx()
+
                             if (points.size >= 2) {
-                                val chartWidth = size.width - 90.dp.toPx()
-                                val startX = 50.dp.toPx()
                                 val stepX = chartWidth / (points.size - 1)
-                                val tappedIdx = points.indices.minByOrNull { i ->
-                                    val px = startX + i * stepX
+                                val closestIdx = points.indices.minByOrNull { i ->
+                                    val px = leftPadding + i * stepX
                                     abs(px - offset.x)
                                 }
-                                onSelectIndex(if (tappedIdx == selectedIndex) null else tappedIdx)
+                                if (closestIdx != null) {
+                                    val px = leftPadding + closestIdx * stepX
+                                    if (abs(px - offset.x) <= tapThreshold) {
+                                        // Tapped on or near point -> toggle selection
+                                        onSelectIndex(if (closestIdx == selectedIndex) null else closestIdx)
+                                    } else {
+                                        // Tapped away from any point -> dismiss tooltip
+                                        onSelectIndex(null)
+                                    }
+                                } else {
+                                    onSelectIndex(null)
+                                }
                             } else if (points.size == 1) {
-                                onSelectIndex(if (selectedIndex == 0) null else 0)
+                                val centerX = size.width / 2f
+                                if (abs(centerX - offset.x) <= tapThreshold) {
+                                    onSelectIndex(if (selectedIndex == 0) null else 0)
+                                } else {
+                                    onSelectIndex(null)
+                                }
                             }
                         }
                     )
@@ -118,7 +137,7 @@ fun GrowthCanvasPlot(
             val leftPadding = 50.dp.toPx()
             val rightPadding = 24.dp.toPx()
             val topPadding = 32.dp.toPx()
-            val bottomPadding = 36.dp.toPx()
+            val bottomPadding = 42.dp.toPx()
 
             val chartWidth = size.width - leftPadding - rightPadding
             val chartHeight = size.height - topPadding - bottomPadding
@@ -361,45 +380,102 @@ fun GrowthCanvasPlot(
                 )
             )
 
-            // 4. Draw X-Axis Date Labels & Measurement Dots
+            // 4. Draw X-Axis Date Labels & Measurement Dots (with intelligent thinning to prevent collisions)
+            val minDateLabelSpacingPx = 76.dp.toPx()
+            val maxVisibleLabels = max(2, (chartWidth / minDateLabelSpacingPx).toInt())
+            val visibleLabelIndices = mutableSetOf<Int>()
+            visibleLabelIndices.add(0)
+            visibleLabelIndices.add(points.size - 1)
+            val totalSpan = points.size - 1
+            if (totalSpan > 1 && points.size > maxVisibleLabels) {
+                val stride = totalSpan.toDouble() / (maxVisibleLabels - 1)
+                for (step in 1 until maxVisibleLabels - 1) {
+                    val idx = (step * stride).roundToInt().coerceIn(1, points.size - 2)
+                    visibleLabelIndices.add(idx)
+                }
+            } else {
+                visibleLabelIndices.addAll(points.indices)
+            }
+
+            val dotRadius = when {
+                points.size > 20 -> 2.5.dp.toPx()
+                points.size > 10 -> 3.5.dp.toPx()
+                else -> 4.5.dp.toPx()
+            }
+            val innerDotRadius = when {
+                points.size > 20 -> 1.2.dp.toPx()
+                points.size > 10 -> 1.6.dp.toPx()
+                else -> 2.0.dp.toPx()
+            }
+            val dotStrokeWidth = when {
+                points.size > 20 -> 1.2.dp.toPx()
+                else -> 2.dp.toPx()
+            }
+
+            var lastDrawnLabelRightX = -Float.MAX_VALUE
+
             for (i in points.indices) {
                 val pos = animatedPoints[i]
-                val dateLabel = points[i].dateFormatted
-                val measuredDate = textMeasurer.measure(text = dateLabel, style = labelTextStyle)
 
-                drawText(
-                    textLayoutResult = measuredDate,
-                    topLeft = Offset(
-                        pos.x - measuredDate.size.width / 2f,
-                        topPadding + chartHeight + 8.dp.toPx()
-                    )
+                // Subtle X-axis tick mark for each measurement point
+                drawLine(
+                    color = outlineColor,
+                    start = Offset(pos.x, topPadding + chartHeight),
+                    end = Offset(pos.x, topPadding + chartHeight + 4.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
                 )
 
+                // Date Label (thinned to avoid collisions when many points are recorded)
+                if (i in visibleLabelIndices) {
+                    val dateLabel = points[i].dateFormatted
+                    val measuredDate = textMeasurer.measure(text = dateLabel, style = labelTextStyle)
+                    val labelWidth = measuredDate.size.width.toFloat()
+
+                    val rawLabelX = pos.x - labelWidth / 2f
+                    val labelX = when (i) {
+                        0 -> max(leftPadding - 8.dp.toPx(), rawLabelX)
+                        points.size - 1 -> min(size.width - labelWidth - 4.dp.toPx(), rawLabelX)
+                        else -> rawLabelX
+                    }
+
+                    if (labelX >= lastDrawnLabelRightX + 4.dp.toPx() || i == points.size - 1) {
+                        drawText(
+                            textLayoutResult = measuredDate,
+                            topLeft = Offset(
+                                labelX,
+                                topPadding + chartHeight + 8.dp.toPx()
+                            )
+                        )
+                        lastDrawnLabelRightX = labelX + labelWidth
+                    }
+                }
+
+                // Measurement Dot on Curve
                 // Outer circle ring
                 drawCircle(
                     color = surfaceColor,
-                    radius = 4.5.dp.toPx(),
+                    radius = dotRadius,
                     center = pos,
                     style = Fill
                 )
                 drawCircle(
                     color = accentColor,
-                    radius = 4.5.dp.toPx(),
+                    radius = dotRadius,
                     center = pos,
-                    style = Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = dotStrokeWidth)
                 )
                 // Inner center dot
                 drawCircle(
                     color = accentColor,
-                    radius = 2.dp.toPx(),
+                    radius = innerDotRadius,
                     center = pos,
                     style = Fill
                 )
             }
 
-            // 5. Interactive Scrubber & Floating Tooltip with Age-Specific Interval
-            val activeIdx = selectedIndex ?: (points.size - 1)
-            if (activeIdx in points.indices) {
+            // 5. Interactive Scrubber & Floating Tooltip with Age-Specific Interval (shown only when a point is selected)
+            val activeIdx = selectedIndex
+            if (activeIdx != null && activeIdx in points.indices) {
                 val activePoint = points[activeIdx]
                 val activePos = animatedPoints[activeIdx]
 

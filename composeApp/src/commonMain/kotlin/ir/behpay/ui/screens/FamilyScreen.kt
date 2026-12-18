@@ -211,22 +211,20 @@ private fun ProfileListItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val memberColor = Color(profile.avatarColor)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) memberColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        border = if (isActive) androidx.compose.foundation.BorderStroke(2.dp, memberColor) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 2.dp else 1.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ProfileAvatar(
@@ -235,13 +233,13 @@ private fun ProfileListItemCard(
                 avatarPhoto = profile.avatarPhoto,
                 size = 46.dp
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = profile.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val jalali = profile.birthDate.toJalali()
@@ -254,14 +252,14 @@ private fun ProfileListItemCard(
                 Text(
                     text = "$typeText • $birthText",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isActive) {
                     Surface(
                         shape = CircleShape,
-                        color = memberColor,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(26.dp)
                     ) {
                         Icon(
@@ -271,7 +269,7 @@ private fun ProfileListItemCard(
                             modifier = Modifier.padding(5.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(2.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
 
                 IconButton(
@@ -281,7 +279,7 @@ private fun ProfileListItemCard(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                 }

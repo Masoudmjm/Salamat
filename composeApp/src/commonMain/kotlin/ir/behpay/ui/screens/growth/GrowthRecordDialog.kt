@@ -42,6 +42,7 @@ fun GrowthRecordDialog(
     isPersian: Boolean,
     isChild: Boolean,
     gender: Gender = Gender.MALE,
+    birthDate: LocalDate? = null,
     onDismiss: () -> Unit,
     onConfirm: (date: LocalDate, weightKg: Double, heightCm: Double, headCircumferenceCm: Double?, notes: String?) -> Unit
 ) {
@@ -60,14 +61,41 @@ fun GrowthRecordDialog(
     val parsedHeight = heightStr.toDoubleOrNull()
     val hasValidMeasurements = parsedWeight != null && parsedHeight != null && parsedWeight > 0 && parsedHeight > 0
 
-    val liveChildEvaluation = if (isChild && hasValidMeasurements) {
-        ChildGrowthStandard.evaluateWeightForHeight(parsedWeight, parsedHeight, gender)
+    val enteredDate = runCatching {
+        val y = yearStr.toIntOrNull()
+        val m = monthStr.toIntOrNull()
+        val d = dayStr.toIntOrNull()
+        if (y != null && m != null && d != null && m in 1..12 && d in 1..31) {
+            JalaliDate(y, m, d).toLocalDate()
+        } else null
+    }.getOrNull()
+
+    val ageMonthsAtEnteredDate = if (birthDate != null && enteredDate != null) {
+        ChildGrowthStandard.calculateAgeMonths(birthDate, enteredDate)
     } else null
 
-    val liveBmi = if (!isChild && hasValidMeasurements) {
+    val isChildAtEnteredDate = if (ageMonthsAtEnteredDate != null) {
+        ageMonthsAtEnteredDate < 216.0 // Under 18 years at the time of measurement
+    } else {
+        isChild
+    }
+
+    val liveChildEvaluation = if (isChildAtEnteredDate && hasValidMeasurements) {
+        if (ageMonthsAtEnteredDate != null) {
+            ChildGrowthStandard.evaluateForAge(parsedWeight, parsedHeight, ageMonthsAtEnteredDate, gender)
+        } else {
+            ChildGrowthStandard.evaluateWeightForHeight(parsedWeight, parsedHeight, gender)
+        }
+    } else null
+
+    val liveBmi = if (!isChildAtEnteredDate && hasValidMeasurements) {
         BmiCalculator.calculateBmi(parsedWeight, parsedHeight)
     } else null
     val liveBmiCategory = liveBmi?.let { BmiCalculator.getBmiCategory(it) }
+
+    val ageAtEnteredDateText = if (birthDate != null && enteredDate != null) {
+        ChildGrowthStandard.formatAge(birthDate, enteredDate, isPersian)
+    } else null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -154,8 +182,8 @@ fun GrowthRecordDialog(
                     )
                 }
 
-                // Head Circumference for Children
-                if (isChild) {
+                // Head Circumference for Children (infants and young children <= 5 years)
+                if (isChildAtEnteredDate && (ageMonthsAtEnteredDate == null || ageMonthsAtEnteredDate <= 60.0)) {
                     OutlinedTextField(
                         value = headCircumferenceStr,
                         onValueChange = { headCircumferenceStr = it },
@@ -169,7 +197,7 @@ fun GrowthRecordDialog(
                 }
 
                 // Live Child Growth Evaluation Preview (Child)
-                if (isChild && liveChildEvaluation != null) {
+                if (isChildAtEnteredDate && liveChildEvaluation != null) {
                     val statusColor = Color(liveChildEvaluation.status.colorHex())
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -182,8 +210,13 @@ fun GrowthRecordDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                val titleText = if (ageAtEnteredDateText != null) {
+                                    if (isPersian) "پایش رشد ($ageAtEnteredDateText)" else "Child Growth ($ageAtEnteredDateText)"
+                                } else {
+                                    if (isPersian) "پایش رشد (کارت واکسیناسیون)" else "Growth Card Status"
+                                }
                                 Text(
-                                    text = if (isPersian) "پایش رشد (کارت واکسیناسیون)" else "Growth Card Status",
+                                    text = titleText,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
                                     color = statusColor
@@ -198,9 +231,9 @@ fun GrowthRecordDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (isPersian)
-                                    "محدوده وزن متناسب با این قد: ${liveChildEvaluation.idealWeightRange.first} تا ${liveChildEvaluation.idealWeightRange.second} کیلوگرم"
+                                    "محدوده وزن متناسب با این سن و قد: ${liveChildEvaluation.idealWeightRange.first} تا ${liveChildEvaluation.idealWeightRange.second} کیلوگرم"
                                 else
-                                    "Healthy weight for height: ${liveChildEvaluation.idealWeightRange.first} - ${liveChildEvaluation.idealWeightRange.second} kg",
+                                    "Healthy standard weight: ${liveChildEvaluation.idealWeightRange.first} - ${liveChildEvaluation.idealWeightRange.second} kg",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -209,7 +242,7 @@ fun GrowthRecordDialog(
                 }
 
                 // Live BMI Preview Card (Adult)
-                if (!isChild && liveBmi != null && liveBmiCategory != null) {
+                if (!isChildAtEnteredDate && liveBmi != null && liveBmiCategory != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),

@@ -428,6 +428,7 @@ fun MemberDetailContent(
                 isPersian = isPersian,
                 isChild = isChild,
                 gender = profile.gender,
+                birthDate = profile.birthDate,
                 onDismiss = onDismissGrowthDialog,
                 onConfirm = onConfirmAddGrowth
             )

@@ -1,6 +1,8 @@
 package ir.behpay.ui.screens.growth
 
+import ir.behpay.core.growth.ChildGrowthEvaluation
 import ir.behpay.core.growth.ChildGrowthStandard
+import ir.behpay.core.growth.ChildGrowthStatus
 import ir.behpay.core.model.Gender
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -131,5 +133,43 @@ class GrowthEvaluationTest {
 
         val ageFa = ChildGrowthStandard.formatAge(birth, recordDate, isPersian = true)
         assertTrue(ageFa.contains("ماهگی"))
+
+        // At birth test (0 months)
+        val birthAgeFa = ChildGrowthStandard.formatAge(birth, birth, isPersian = true)
+        assertEquals("بدو تولد", birthAgeFa)
+    }
+
+    @Test
+    fun testEvaluateForAgeBabyVersusOlderChild() {
+        // Boy: weight 10.0kg, height 75cm at age 1 year (12 months)
+        // For a 1-year-old baby, 10.0kg at 75cm is APPROPRIATE (normal infant growth)
+        val babyEval = ChildGrowthStandard.evaluateForAge(
+            weightKg = 10.0,
+            heightCm = 75.0,
+            ageMonths = 12.0,
+            gender = Gender.MALE
+        )
+        assertEquals(ChildGrowthStatus.APPROPRIATE, babyEval.status)
+        assertTrue(babyEval.idealWeightRange.first in 7.5..8.6)
+        assertTrue(babyEval.idealWeightRange.second in 10.5..12.2)
+
+        // For a 10-year-old boy (120 months) with height 138cm, weight 10.0kg is severely underweight (p3 is 23.3kg)
+        val tenYearOldEval = ChildGrowthStandard.evaluateForAge(
+            weightKg = 10.0,
+            heightCm = 138.0,
+            ageMonths = 120.0,
+            gender = Gender.MALE
+        )
+        assertEquals(ChildGrowthStatus.UNDERWEIGHT_FOR_HEIGHT, tenYearOldEval.status)
+        assertEquals(Pair(23.3, 45.0), tenYearOldEval.idealWeightRange)
+
+        // But 32.0kg at 10 years (120 months) is APPROPRIATE
+        val tenYearOldHealthyEval = ChildGrowthStandard.evaluateForAge(
+            weightKg = 32.0,
+            heightCm = 138.0,
+            ageMonths = 120.0,
+            gender = Gender.MALE
+        )
+        assertEquals(ChildGrowthStatus.APPROPRIATE, tenYearOldHealthyEval.status)
     }
 }

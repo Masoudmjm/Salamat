@@ -79,13 +79,15 @@ fun HomeScreen(
                 ) {
                     items(state.profiles, key = { it.id }) { profile ->
                         val isSelected = profile.id == activeProfile?.id
-                        val memberColor = Color(profile.avatarColor)
                         Surface(
                             onClick = { onSelectProfile?.invoke(profile.id) },
                             shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) memberColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                            border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, memberColor) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                            shadowElevation = if (isSelected) 2.dp else 0.dp
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            ),
+                            shadowElevation = if (isSelected) 1.dp else 0.dp
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -95,14 +97,14 @@ fun HomeScreen(
                                     name = profile.name,
                                     avatarColor = profile.avatarColor,
                                     avatarPhoto = profile.avatarPhoto,
-                                    size = 30.dp
+                                    size = 28.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = profile.name,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) memberColor else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -478,14 +480,13 @@ private fun ActiveProfileHeroCard(
     isPersian: Boolean,
     onClick: () -> Unit
 ) {
-    val memberColor = Color(profile.avatarColor)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = memberColor
+            containerColor = MaterialTheme.colorScheme.primary
         )
     ) {
         Row(

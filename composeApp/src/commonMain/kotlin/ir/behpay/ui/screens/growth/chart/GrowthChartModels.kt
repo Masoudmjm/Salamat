@@ -52,8 +52,6 @@ object GrowthChartDataHelper {
     ): List<GrowthChartPoint> {
         val chronological = records.sortedBy { it.date }
         val points = mutableListOf<GrowthChartPoint>()
-        val isChild = profile?.type == ProfileType.CHILD
-
         for (record in chronological) {
             val rawValue: Double? = when (metric) {
                 GrowthChartMetric.WEIGHT -> record.weightKg
@@ -66,9 +64,9 @@ object GrowthChartDataHelper {
                 val floatVal = (round1Decimal(rawValue)).toFloat()
                 val jalali = record.date.toJalali()
                 val dateStr = if (isPersian) {
-                    "${jalali.day.toString().toPersianDigits()} ${jalali.formatPersian().split(" ").getOrNull(1) ?: ""}"
+                    jalali.formatNumeric(persianDigits = true)
                 } else {
-                    "${record.date.month.name.take(3)} ${record.date.day}"
+                    record.date.toString().replace("-", "/")
                 }
 
                 val unit = if (isPersian) metric.unitFa() else metric.unitEn()
@@ -78,24 +76,33 @@ object GrowthChartDataHelper {
                     "$floatVal $unit".trim()
                 }
 
+                val ageMonths = profile?.birthDate?.let {
+                    ChildGrowthStandard.calculateAgeMonths(it, record.date)
+                }
+                val isChildAtPoint = if (ageMonths != null) {
+                    ageMonths < 216.0 // Under 18 years at record date
+                } else {
+                    profile?.type == ProfileType.CHILD
+                }
+
                 val ageText = profile?.birthDate?.let {
                     ChildGrowthStandard.formatAge(it, record.date, isPersian)
                 }
 
                 val healthyRange: Pair<Float, Float>? = if (profile != null) {
-                    if (isChild) {
-                        val ageMonths = ChildGrowthStandard.calculateAgeMonths(profile.birthDate, record.date)
+                    if (isChildAtPoint) {
+                        val safeAgeMonths = ageMonths ?: 0.0
                         when (metric) {
                             GrowthChartMetric.WEIGHT -> {
-                                val range = ChildGrowthStandard.getHealthyWeightRangeForAge(ageMonths, profile.gender)
+                                val range = ChildGrowthStandard.getHealthyWeightRangeForAge(safeAgeMonths, profile.gender)
                                 Pair(range.first.toFloat(), range.second.toFloat())
                             }
                             GrowthChartMetric.HEIGHT -> {
-                                val range = ChildGrowthStandard.getHealthyHeightRangeForAge(ageMonths, profile.gender)
+                                val range = ChildGrowthStandard.getHealthyHeightRangeForAge(safeAgeMonths, profile.gender)
                                 Pair(range.first.toFloat(), range.second.toFloat())
                             }
                             GrowthChartMetric.HEAD_CIRCUMFERENCE -> {
-                                val range = ChildGrowthStandard.getHealthyHeadCircumferenceRangeForAge(ageMonths, profile.gender)
+                                val range = ChildGrowthStandard.getHealthyHeadCircumferenceRangeForAge(safeAgeMonths, profile.gender)
                                 Pair(range.first.toFloat(), range.second.toFloat())
                             }
                             GrowthChartMetric.BMI -> null

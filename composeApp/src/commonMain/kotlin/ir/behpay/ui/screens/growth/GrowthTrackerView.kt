@@ -111,12 +111,14 @@ fun GrowthTrackerView(
 
             val isChild = state.profile?.type == ProfileType.CHILD
             val gender = state.profile?.gender ?: Gender.MALE
+            val birthDate = state.profile?.birthDate
 
             items(state.records, key = { it.id }) { record ->
                 GrowthRecordCard(
                     record = record,
                     isPersian = isPersian,
                     isChild = isChild,
+                    birthDate = birthDate,
                     gender = gender,
                     onDelete = { onDeleteRecord(record.id) }
                 )
@@ -137,13 +139,15 @@ private fun GrowthSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val latest = state.latestRecord
-    val isChild = state.profile?.type == ProfileType.CHILD
     val childEvaluation = state.childEvaluation
     val adultCategory = state.bmiCategory
 
-    if (latest != null && ((isChild && childEvaluation != null) || (!isChild && adultCategory != null))) {
-        if (isChild && childEvaluation != null) {
+    if (latest != null && (childEvaluation != null || adultCategory != null)) {
+        if (childEvaluation != null) {
             val statusColor = Color(childEvaluation.status.colorHex())
+            val ageAtLatest = state.profile?.birthDate?.let {
+                ChildGrowthStandard.formatAge(it, latest.date, isPersian)
+            }
             Card(
                 modifier = modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -152,8 +156,13 @@ private fun GrowthSummaryCard(
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        val headerText = if (ageAtLatest != null) {
+                            if (isPersian) "پایش رشد کودک ($ageAtLatest)" else "Child Growth ($ageAtLatest)"
+                        } else {
+                            if (isPersian) "پایش تناسب قد و وزن کودک (کارت واکسیناسیون)" else "Child Growth Proportionality"
+                        }
                         Text(
-                            text = if (isPersian) "پایش تناسب قد و وزن کودک (کارت واکسیناسیون)" else "Child Growth Proportionality",
+                            text = headerText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -208,32 +217,6 @@ private fun GrowthSummaryCard(
                         )
                     }
 
-                    // Informative notice about BMI not designed for babies
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "ℹ️",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isPersian)
-                                    "شاخص BMI برای بزرگسالان طراحی شده و برای نوزادان معتبر نیست. تناسب قد و وزن کودک بر اساس منحنی‌های استاندارد کارت واکسیناسیون کشوری ارزیابی می‌شود."
-                                else
-                                    "BMI is not designed for babies. Child proportionality is evaluated using official national vaccination & growth card curves.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
 
                     // Recommendation
                     Spacer(modifier = Modifier.height(10.dp))
@@ -458,14 +441,22 @@ private fun GrowthRecordCard(
     record: GrowthRecord,
     isPersian: Boolean,
     isChild: Boolean = false,
+    birthDate: LocalDate? = null,
     gender: Gender = Gender.MALE,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jalali = record.date.toJalali()
+    val ageMonths = if (birthDate != null) ChildGrowthStandard.calculateAgeMonths(birthDate, record.date) else null
+    val isChildAtRecord = if (ageMonths != null) ageMonths < 216.0 else isChild
+    val ageFormatted = if (birthDate != null) ChildGrowthStandard.formatAge(birthDate, record.date, isPersian) else null
 
-    val (badgeText, badgeColor) = if (isChild) {
-        val childEval = ChildGrowthStandard.evaluateWeightForHeight(record.weightKg, record.heightCm, gender)
+    val (badgeText, badgeColor) = if (isChildAtRecord) {
+        val childEval = if (ageMonths != null) {
+            ChildGrowthStandard.evaluateForAge(record.weightKg, record.heightCm, ageMonths, gender)
+        } else {
+            ChildGrowthStandard.evaluateWeightForHeight(record.weightKg, record.heightCm, gender)
+        }
         Pair(
             if (isPersian) childEval.status.shortLabelFa() else childEval.status.shortLabelEn(),
             Color(childEval.status.colorHex())
@@ -498,7 +489,22 @@ private fun GrowthRecordCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    if (ageFormatted != null) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = ageFormatted,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = badgeColor.copy(alpha = 0.12f)
@@ -523,7 +529,7 @@ private fun GrowthRecordCard(
                         append(" • ")
                         append(if (isPersian) "دور سر: ${record.headCircumferenceCm} سانتی‌متر" else "Head: ${record.headCircumferenceCm} cm")
                     }
-                    if (!isChild) {
+                    if (!isChildAtRecord) {
                         append(" • ")
                         append("BMI: ${record.bmi}")
                     }
